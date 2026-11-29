@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,27 +40,16 @@ import com.litestream.app.ui.theme.LiteStreamMotion
 import com.litestream.app.ui.theme.LiteStreamTokens
 import com.litestream.app.ui.theme.LocalLiteStreamColors
 
-/**
- * Pixel Android 16 grouped section header.
- */
 @Composable
-fun PixelSectionLabel(
-    text: String,
-    modifier: Modifier = Modifier
-) {
+fun PixelSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
         color = LocalLiteStreamColors.current.accent,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp)
     )
 }
 
-/**
- * Pixel Android 16 grouped pill-row container:
- * White/dark individual pill rows separated by crisp 2dp gaps,
- * 18dp outer corners on first/last items, 4dp inner corners.
- */
 @Composable
 fun PixelGroupedColumn(
     modifier: Modifier = Modifier,
@@ -72,7 +59,7 @@ fun PixelGroupedColumn(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(LiteStreamTokens.GroupRowGap)
     ) {
         for (i in 0 until itemCount) {
@@ -82,8 +69,8 @@ fun PixelGroupedColumn(
 }
 
 /**
- * Native Pixel Android 16 Settings row with 30dp pastel circular icon badge,
- * compact 13.5sp title, 11.5sp subtitle, optional status pill, and chevron.
+ * True 1st-party Pixel Android 16 Settings row (matches 1000102819.png):
+ * 40dp pastel circular icon badge, 16sp Medium title, 13.5sp subtitle, 16dp H / 14dp V padding.
  */
 @Composable
 fun PixelSettingNavRow(
@@ -106,9 +93,9 @@ fun PixelSettingNavRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 13.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (icon != null) {
                 Box(
@@ -118,15 +105,10 @@ fun PixelSettingNavRow(
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
@@ -145,16 +127,13 @@ fun PixelSettingNavRow(
                 }
             }
             if (badgeText != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = ext.surfaceContainerHigh
-                ) {
+                Surface(shape = CircleShape, color = ext.surfaceContainerHigh) {
                     Text(
                         text = badgeText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -162,15 +141,12 @@ fun PixelSettingNavRow(
                 imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }
 }
 
-/**
- * Compact Pixel Android 16 / Google Messages Switch Row (36×21dp switch).
- */
 @Composable
 fun PixelSwitchRow(
     title: String,
@@ -189,22 +165,14 @@ fun PixelSwitchRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             CompactPixelSwitch(checked = checked, onCheckedChange = onCheckedChange)
@@ -213,28 +181,14 @@ fun PixelSwitchRow(
 }
 
 /**
- * Native-scale 36×21dp Material 3 Expressive switch matching Google Messages & Pixel Settings.
+ * True 1st-party Google Messages / Pixel M3 Switch (50x30dp).
  */
 @Composable
-fun CompactPixelSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
+fun CompactPixelSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val ext = LocalLiteStreamColors.current
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) ext.accent else ext.surfaceContainerHighest,
-        label = "switchTrack"
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 16.dp else 3.dp,
-        animationSpec = LiteStreamMotion.dockSpring(),
-        label = "switchThumb"
-    )
-    val thumbSize by animateDpAsState(
-        targetValue = if (checked) 15.dp else 13.dp,
-        animationSpec = LiteStreamMotion.dockSpring(),
-        label = "switchThumbSize"
-    )
+    val trackColor by animateColorAsState(if (checked) ext.accent else ext.surfaceContainerHighest, label = "switchTrack")
+    val thumbOffset by animateDpAsState(if (checked) 23.dp else 4.dp, LiteStreamMotion.dockSpring(), label = "switchThumb")
+    val thumbSize by animateDpAsState(if (checked) 22.dp else 18.dp, LiteStreamMotion.dockSpring(), label = "switchThumbSize")
 
     Box(
         modifier = Modifier
@@ -254,9 +208,6 @@ fun CompactPixelSwitch(
     }
 }
 
-/**
- * Compact Pixel Settings Chip Selector Row (24dp height M3 filter chips).
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PixelChipGroupRow(
@@ -268,60 +219,30 @@ fun PixelChipGroupRow(
     onSelect: (String) -> Unit
 ) {
     val ext = LocalLiteStreamColors.current
-    Surface(
-        shape = shape,
-        color = ext.settingsRowSurface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Surface(shape = shape, color = ext.settingsRowSurface, modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEach { opt ->
-                    val isSelected = opt == selected
-                    CompactM3Chip(
-                        label = opt,
-                        selected = isSelected,
-                        onClick = { onSelect(opt) }
-                    )
+                    CompactM3Chip(label = opt, selected = opt == selected, onClick = { onSelect(opt) })
                 }
             }
         }
     }
 }
 
-/**
- * Native-scale 24dp M3 Expressive Filter Chip (morphs corner radius 8dp -> 12dp when active).
- */
 @Composable
-fun CompactM3Chip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun CompactM3Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val ext = LocalLiteStreamColors.current
-    val corner by animateDpAsState(if (selected) 12.dp else 8.dp, LiteStreamMotion.dockSpring(), label = "chipCorner")
+    val corner by animateDpAsState(if (selected) 17.dp else 10.dp, LiteStreamMotion.dockSpring(), label = "chipCorner")
     Surface(
         modifier = modifier.height(LiteStreamTokens.ChipHeight),
         shape = RoundedCornerShape(corner),
@@ -329,13 +250,10 @@ fun CompactM3Chip(
         border = if (selected) null else BorderStroke(1.dp, ext.outlineSubtle),
         onClick = onClick
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
             Text(
                 text = label,
-                fontSize = 10.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
@@ -344,9 +262,6 @@ fun CompactM3Chip(
     }
 }
 
-/**
- * Compact 28dp Connected Button Group (Library: Up Next / Watchlist / Downloads; Player: Sources / Episodes).
- */
 @Composable
 fun ConnectedSegmentedBar(
     options: List<String>,
@@ -356,23 +271,19 @@ fun ConnectedSegmentedBar(
 ) {
     val ext = LocalLiteStreamColors.current
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(LiteStreamTokens.ConnectedSegmentHeight),
-        horizontalArrangement = Arrangement.spacedBy(2.5.dp)
+        modifier = modifier.fillMaxWidth().height(LiteStreamTokens.ConnectedSegmentHeight),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEachIndexed { index, label ->
             val isSelected = index == selectedIndex
             val shape = when {
                 isSelected -> CircleShape
-                index == 0 -> RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp, topEnd = 6.dp, bottomEnd = 6.dp)
-                index == options.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 14.dp, bottomEnd = 14.dp)
+                index == 0 -> RoundedCornerShape(topStart = 19.dp, bottomStart = 19.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                index == options.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 19.dp, bottomEnd = 19.dp)
                 else -> RoundedCornerShape(6.dp)
             }
             Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(LiteStreamTokens.ConnectedSegmentHeight),
+                modifier = Modifier.weight(1f).height(LiteStreamTokens.ConnectedSegmentHeight),
                 shape = shape,
                 color = if (isSelected) MaterialTheme.colorScheme.primary else ext.surfaceContainerHigh,
                 onClick = { onSelect(index) }
@@ -380,7 +291,7 @@ fun ConnectedSegmentedBar(
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = label,
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
@@ -391,31 +302,22 @@ fun ConnectedSegmentedBar(
     }
 }
 
-/**
- * Zero hard cutoffs: subtle top and bottom surface gradient feathers.
- */
 @Composable
-fun TopFeatherScrim(
-    color: Color = MaterialTheme.colorScheme.surface,
-    modifier: Modifier = Modifier
-) {
+fun TopFeatherScrim(color: Color = MaterialTheme.colorScheme.surface, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .height(38.dp)
             .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f))))
     )
 }
 
 @Composable
-fun BottomFeatherScrim(
-    color: Color = MaterialTheme.colorScheme.surface,
-    modifier: Modifier = Modifier
-) {
+fun BottomFeatherScrim(color: Color = MaterialTheme.colorScheme.surface, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(84.dp)
+            .height(92.dp)
             .background(Brush.verticalGradient(listOf(color.copy(alpha = 0f), color.copy(alpha = 0.92f), color)))
     )
 }

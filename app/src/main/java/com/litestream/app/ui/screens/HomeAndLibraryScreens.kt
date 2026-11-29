@@ -119,7 +119,7 @@ fun HomeScreen(
             // 2. Compact 24dp M3 Filter Chips
             item(key = "chips") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(LiteStreamCatalog.filterChips) { chip ->
@@ -138,7 +138,7 @@ fun HomeScreen(
             }
             item(key = "cw_rail") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(filteredItems.filter { it.progress > 0f }.ifEmpty { filteredItems }, key = { "cw_${it.id}" }) { media ->
@@ -158,7 +158,7 @@ fun HomeScreen(
             }
             item(key = "movies_rail") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(filteredItems, key = { "poster_${it.id}" }) { media ->
@@ -182,7 +182,7 @@ fun HomeScreen(
             }
             item(key = "picks_rail") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(items.reversed(), key = { "pick_${it.id}" }) { media ->
@@ -216,7 +216,7 @@ private fun HeroBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(328.dp)
+            .height(388.dp)
     ) {
         // Artwork backdrop (replace gradient box with AsyncImage(model = ...) using Coil)
         MediaArtworkPlaceholder(
@@ -243,36 +243,36 @@ private fun HeroBanner(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = "LiteStream",
                 color = Color.White,
-                fontSize = 18.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.4).sp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(40.dp),
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.36f),
                     onClick = onOpenCast
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
                 Surface(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(40.dp),
                     shape = CircleShape,
                     color = Color.White.copy(alpha = 0.24f),
                     onClick = onOpenSettings
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("SR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("SR", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -283,13 +283,13 @@ private fun HeroBanner(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(
                 text = item.title,
                 color = Color.White,
-                fontSize = 23.sp,
+                fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.5).sp
             )
@@ -297,14 +297,14 @@ private fun HeroBanner(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("★ ${item.rating}", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                Text("🍅 ${item.rottenTomatoes}", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                Text("${item.category} · ${item.qualityBadge}", color = Color.White.copy(alpha = 0.9f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("★ ${item.rating}", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("🍅 ${item.rottenTomatoes}", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("${item.category} · ${item.qualityBadge}", color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(
                 text = item.tagline,
                 color = Color.White.copy(alpha = 0.88f),
-                fontSize = 11.5.sp,
+                fontSize = 14.sp,
                 lineHeight = 15.sp,
                 maxLines = 2
             )
@@ -325,15 +325,15 @@ private fun HeroBanner(
                         onClick = { onPlay(ctaBounds) }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 13.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color(0xFF14171F), modifier = Modifier.size(15.dp))
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color(0xFF14171F), modifier = Modifier.size(20.dp))
                             Text(
                                 text = item.resumeLabel,
                                 color = Color(0xFF14171F),
-                                fontSize = 11.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -341,7 +341,7 @@ private fun HeroBanner(
                     // Compact 31dp Squircle Watchlist Button
                     Surface(
                         modifier = Modifier.size(LiteStreamTokens.HeroCtaHeight),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = if (item.inWatchlist) ext.accent else Color.Black.copy(alpha = 0.42f),
                         onClick = onToggleWatchlist
                     ) {
@@ -350,7 +350,7 @@ private fun HeroBanner(
                                 imageVector = if (item.inWatchlist) Icons.Outlined.Check else Icons.Outlined.Add,
                                 contentDescription = "Watchlist",
                                 tint = Color.White,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -384,7 +384,7 @@ private fun SectionRowHeader(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -394,7 +394,7 @@ private fun SectionRowHeader(
                 Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Surface(shape = CircleShape, color = ext.surfaceContainer, modifier = Modifier.size(22.dp)) {
+        Surface(shape = CircleShape, color = ext.surfaceContainer, modifier = Modifier.size(30.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
@@ -412,7 +412,7 @@ private fun ContinueWatchingCard(
 
     Column(
         modifier = Modifier
-            .width(164.dp)
+            .width(216.dp)
             .clickable(onClick = onClick)
     ) {
         Box(
@@ -434,7 +434,7 @@ private fun ContinueWatchingCard(
                 onClick = { onMoreClick(moreRect) }
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Options", tint = Color.White, modifier = Modifier.size(13.dp))
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "Options", tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
             // Progress bar
@@ -457,7 +457,7 @@ private fun ContinueWatchingCard(
             }
         }
         Spacer(Modifier.height(5.dp))
-        Text(text = item.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = item.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(text = item.timeLeft, style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
@@ -473,7 +473,7 @@ private fun PosterCard(
 
     Column(
         modifier = Modifier
-            .width(108.dp)
+            .width(136.dp)
             .clickable(onClick = onClick)
     ) {
         Box(
@@ -499,13 +499,13 @@ private fun PosterCard(
                 onClick = { onMoreClick(moreRect) }
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Options", tint = Color.White, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "Options", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
             Text(
                 text = item.title,
                 color = Color.White,
-                fontSize = 11.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 13.sp,
                 maxLines = 2,
@@ -517,7 +517,7 @@ private fun PosterCard(
         Spacer(Modifier.height(4.dp))
         Text(
             text = if (showStarRating) "★ ${item.rating} · ${item.qualityBadge}" else "🍅 ${item.rottenTomatoes} · ${item.category}",
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -566,7 +566,7 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -576,14 +576,14 @@ fun LibraryScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(modifier = Modifier.size(30.dp), shape = CircleShape, color = ext.surfaceContainer, onClick = onOpenCast) {
+                        Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = ext.surfaceContainer, onClick = onOpenCast) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
                             }
                         }
-                        Surface(modifier = Modifier.size(30.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, onClick = onOpenSettings) {
+                        Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, onClick = onOpenSettings) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("SR", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("SR", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -595,7 +595,7 @@ fun LibraryScreen(
                     options = LibrarySegment.entries.map { it.label },
                     selectedIndex = LibrarySegment.entries.indexOf(selectedSegment),
                     onSelect = { idx -> onSelectSegment(LibrarySegment.entries[idx]) },
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
 
@@ -605,13 +605,13 @@ fun LibraryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onOpenDetail(media.id) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(width = 88.dp, height = 52.dp)
+                            .size(width = 108.dp, height = 64.dp)
                             .clip(RoundedCornerShape(9.dp))
                     ) {
                         MediaArtworkPlaceholder(itemId = media.id, modifier = Modifier.fillMaxSize())
@@ -633,7 +633,7 @@ fun LibraryScreen(
                             .clickable { onOpenContextMenu(media.id, moreRect) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = "Options", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "Options", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
                 }
             }

@@ -18,13 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.litestream.app.model.ScreenRoute
 import com.litestream.app.state.LiteStreamViewModel
 import com.litestream.app.ui.LiteStreamApp
 
-/**
- * MainActivity configured for Pixel 8a (9:20 portrait / 20:9 landscape) edge-to-edge rendering,
- * Android 14+/16 1:1 Predictive Back, and seamless 20:9 landscape fullscreen video playback.
- */
 class MainActivity : ComponentActivity() {
 
     private val viewModel: LiteStreamViewModel by viewModels()
@@ -39,12 +36,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsState()
+            val onDarkMediaTop = uiState.currentRoute is ScreenRoute.Home ||
+                uiState.currentRoute is ScreenRoute.Detail ||
+                uiState.currentRoute is ScreenRoute.Player
 
-            // Synchronize system bars and orientation with dark mode & 20:9 landscape player
-            LaunchedEffect(uiState.isDarkTheme, uiState.player.isLandscapeFullscreen) {
+            LaunchedEffect(uiState.isDarkTheme, onDarkMediaTop, uiState.player.isLandscapeFullscreen) {
                 applySystemBarMode(
                     activity = this@MainActivity,
                     darkTheme = uiState.isDarkTheme,
+                    darkStatusIcons = !uiState.isDarkTheme && !onDarkMediaTop && !uiState.player.isLandscapeFullscreen,
                     fullscreenLandscape = uiState.player.isLandscapeFullscreen
                 )
             }
@@ -68,11 +68,12 @@ class MainActivity : ComponentActivity() {
     private fun applySystemBarMode(
         activity: Activity,
         darkTheme: Boolean,
+        darkStatusIcons: Boolean,
         fullscreenLandscape: Boolean
     ) {
         val window = activity.window
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !darkTheme && !fullscreenLandscape
+        controller.isAppearanceLightStatusBars = darkStatusIcons
         controller.isAppearanceLightNavigationBars = !darkTheme && !fullscreenLandscape
 
         if (fullscreenLandscape) {

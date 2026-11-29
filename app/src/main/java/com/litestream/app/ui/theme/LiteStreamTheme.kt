@@ -21,11 +21,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Locked motion constants matching LiteTune v4.0 & LiteStream Pixel 8a M3 Expressive prototype.
- * Critically-damped dock spring (stiffness = 920f, dampingRatio = 0.95f) settles in ~220ms with zero wobble.
+ * Locked motion constants matching LiteTune v4.0 & Pixel 8a (412x915dp) 1st-party Google app scale.
  */
 object LiteStreamMotion {
-    const val DOCK_RAIL_WIDTH_DP = 324f
+    // Zero-sum rail sized for real 412dp Pixel 8a width (24dp side margins = 364dp rail)
+    const val DOCK_RAIL_WIDTH_DP = 364f
+    const val DOCK_HEIGHT_DP = 58f
     const val DOCK_SPRING_STIFFNESS = 920f
     const val DOCK_SPRING_DAMPING_RATIO = 0.95f
     const val DOCK_SCROLL_COMPACT_SCALE = 0.84f
@@ -53,21 +54,24 @@ object LiteStreamMotion {
     )
 }
 
+/**
+ * True 1st-party Google Pixel Android 16 & Google Messages sizing tokens (calibrated for 412dp width).
+ */
 object LiteStreamTokens {
-    val GroupOuterCorner = 20.dp
+    val GroupOuterCorner = 24.dp
     val GroupInnerCorner = 4.dp
     val GroupRowGap = 2.dp
 
-    val MenuWidth = 196.dp
-    val MenuCorner = 20.dp
+    val MenuWidth = 228.dp
+    val MenuCorner = 22.dp
 
-    val HeroCtaHeight = 31.dp
-    val ChipHeight = 24.dp
-    val ConnectedSegmentHeight = 28.dp
-    val DetailSplitButtonHeight = 32.dp
-    val SettingIconBadgeSize = 32.dp
-    val SwitchWidth = 36.dp
-    val SwitchHeight = 21.dp
+    val HeroCtaHeight = 42.dp
+    val ChipHeight = 34.dp
+    val ConnectedSegmentHeight = 38.dp
+    val DetailSplitButtonHeight = 42.dp
+    val SettingIconBadgeSize = 40.dp
+    val SwitchWidth = 50.dp
+    val SwitchHeight = 30.dp
 
     fun groupedRowShape(index: Int, count: Int): RoundedCornerShape {
         return when {
@@ -107,19 +111,18 @@ data class LiteStreamExtendedColors(
     val heroFadeTarget: Color
 )
 
-// LiteTune v4.0 Warm Surface Hierarchy (#F3F0EB canvas + crisp #FFFFFF cards & floating pills)
 private val LightExtendedColors = LiteStreamExtendedColors(
     settingsCanvas = Color(0xFFF3F0EB),
     settingsRowSurface = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFEAE6DF),
     surfaceContainerHighest = Color(0xFFDFDAD1),
-    outlineSubtle = Color(0x0F12141A),
+    outlineSubtle = Color(0x1212141A),
     accent = Color(0xFF3154D1),
     accentSoft = Color(0x1F3154D1),
-    dockPillBg = Color(0xF5FFFFFF),
+    dockPillBg = Color(0xF7FFFFFF),
     dockPillBorder = Color(0x1712141A),
-    cinemaDockBg = Color(0xEC161922),
+    cinemaDockBg = Color(0xEE161922),
     menuCardBg = Color(0xFFFFFFFF),
     menuHighlight = Color(0xFFEAEFF9),
     heroFadeTarget = Color(0xFFF3F0EB)
@@ -131,10 +134,10 @@ private val DarkExtendedColors = LiteStreamExtendedColors(
     surfaceContainer = Color(0xFF171A22),
     surfaceContainerHigh = Color(0xFF1F232E),
     surfaceContainerHighest = Color(0xFF292E3C),
-    outlineSubtle = Color(0x12FFFFFF),
+    outlineSubtle = Color(0x14FFFFFF),
     accent = Color(0xFF8AA8FF),
     accentSoft = Color(0x298AA8FF),
-    dockPillBg = Color(0xF01C202A),
+    dockPillBg = Color(0xF21C202A),
     dockPillBorder = Color(0x24FFFFFF),
     cinemaDockBg = Color(0xF212151D),
     menuCardBg = Color(0xFF1E212B),
@@ -176,51 +179,52 @@ private val DarkColorScheme = darkColorScheme(
     outline = Color(0x24FFFFFF)
 )
 
+// True 1st-party Google Pixel Android 16 typography scale
 private val LiteStreamTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 22.sp,
-        lineHeight = 26.sp,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
         letterSpacing = (-0.4).sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontSize = 19.sp,
+        lineHeight = 24.sp,
         letterSpacing = (-0.2).sp
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 21.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 17.sp
+        fontSize = 14.5.sp,
+        lineHeight = 20.sp
     ),
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.5.sp,
+        lineHeight = 18.sp
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp
+        fontSize = 13.sp,
+        lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 10.sp,
-        lineHeight = 12.sp,
-        letterSpacing = 0.4.sp
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.5.sp
     )
 )
 
