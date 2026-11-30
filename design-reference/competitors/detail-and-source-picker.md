@@ -1,0 +1,5 @@
+# Reference Patterns — Show Detail & Multi-Source Picker
+
+* **Preferred-Source-First Chooser:** Nekomo displays a per-title sources dropdown listing the user's preferred source first ([Nekomo](https://github.com/Nekomo-App/neko-source)); Stremio Mobile remembers the previously played stream when resuming from Continue Watching ([Stremio Mobile](https://github.com/stremio-native/stremio-android)). Maps to `PRD` F3, F5 and `UX-09`.
+* **Episode-Level Progress & Metadata:** Nekomo displays episode lists with progress even in tracker-only mode ([Nekomo](https://github.com/Nekomo-App/neko-source)); Findroid supports episode sorting and blurring unwatched episode thumbnails ([Findroid PRs](https://github.com/jarnedemeulemeester/findroid/pulls)). Maps to `PRD` F3 and `UX-17`.
+* **Multi-Version Media Selection:** Findroid handles multiple versions of the same title cleanly during playback selection ([Findroid PR #1148](https://github.com/jarnedemeulemeester/findroid/pull/1148)). Maps to `PRD` F3, F5.

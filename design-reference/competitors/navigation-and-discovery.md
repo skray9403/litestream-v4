@@ -1,0 +1,6 @@
+# Reference Patterns — Navigation, Home Discovery & Library
+
+* **2-Tab Root Navigation (`Home` + Unified `Library`):** Google TV combined Library and Watchlist into a single destination to cut bottom-bar tab sprawl ([Android Central](https://www.androidcentral.com/apps-software/android-tv/the-google-tv-app-gets-a-much-needed-redesign-but-theres-one-missing-piece)). Validates LiteStream's 2-tab `MorphingBottomBar` (`PRD` F2, F7).
+* **Cross-Source Discovery on One Screen:** Google TV surfaces curated recommendations and multi-service catalogs on a single Home feed ([Google TV](https://tv.google/intl/en_in/)); Nekomo provides customizable trending/popular/genre rows with backup metadata API failover ([Nekomo](https://github.com/Nekomo-App/neko-source)). Maps to `PRD` F1 and `UX-07`.
+* **Local-First Library Without Account:** Nekomo keeps an offline library that works without signing in, with optional export/import or tracker sync later ([Nekomo](https://github.com/Nekomo-App/neko-source)). Maps to `PRD` F2, `UX-02`.
+* **Root-Accessible Cast:** Google TV exposes Cast/remote without interrupting the user's browsing context ([Google TV](https://tv.google/intl/en_in/)). Fixes `UX-10` (Home/Library Cast hijacking navigation to Player).

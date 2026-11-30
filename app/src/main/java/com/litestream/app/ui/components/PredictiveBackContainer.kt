@@ -1,6 +1,7 @@
 package com.litestream.app.ui.components
 
 import androidx.activity.BackEventCompat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -29,52 +30,56 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.litestream.app.model.ScreenRoute
 import com.litestream.app.ui.theme.LiteStreamMotion
+import com.litestream.app.ui.theme.LocalLiteStreamReducedMotion
 import kotlinx.coroutines.CancellationException
 
 /**
- * LOCKED 1:1 Predictive Back Container + 1st-Party Google M3 Forward Transitions:
- * - Predictive Back: Scales outgoing screen 1.0f -> 0.89f, shifts away from swiped edge,
- *   rounds corners 0.dp -> 28.dp, reveals live previous screen underneath, and drives
- *   [onBackProgressChange] 1:1 so the root MorphingBottomBar interpolates simultaneously.
- * - Forward Standard Screens: M3 Shared Axis X (±30.dp glide + 30%/70% fade, 260ms).
- * - Forward Video Player: M3 Container Transform (scale/clip expansion, 310ms).
+ * Frozen Stage 10 Predictive Back Container:
+ * - Separates overlay/fullscreen dismissal (BackHandler) from route pops (PredictiveBackHandler) (UX-12).
+ * - Honors OS reduced-motion (ANIMATOR_DURATION_SCALE == 0).
  */
 @Composable
 fun PredictiveBackContainer(
     currentRoute: ScreenRoute,
     previousRoute: ScreenRoute?,
-    canGoBack: Boolean,
+    canPopRoute: Boolean,
+    hasActiveOverlayOrFullscreen: Boolean,
     playerOriginBounds: Rect?,
     onBackProgressChange: (Float) -> Unit,
-    onCommitBack: () -> Unit,
+    onDismissOverlayOrFullscreen: () -> Unit,
+    onCommitRouteBack: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (ScreenRoute) -> Unit
 ) {
     var backProgress by remember { mutableFloatStateOf(0f) }
     var swipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
     val density = LocalDensity.current
+    val reducedMotion = LocalLiteStreamReducedMotion.current
 
-    PredictiveBackHandler(enabled = canGoBack) { progressFlow ->
+    // Priority 1: Dismiss overlay, sheet, drawer, or exit fullscreen without shrinking the screen (UX-12)
+    BackHandler(enabled = hasActiveOverlayOrFullscreen) {
+        onDismissOverlayOrFullscreen()
+    }
+
+    // Priority 2: 1:1 Predictive Back strictly for route pops
+    PredictiveBackHandler(enabled = canPopRoute && !hasActiveOverlayOrFullscreen) { progressFlow ->
         try {
             progressFlow.collect { backEvent ->
                 swipeEdge = backEvent.swipeEdge
-                backProgress = backEvent.progress
-                onBackProgressChange(backEvent.progress)
+                backProgress = if (reducedMotion) 0f else backEvent.progress
+                onBackProgressChange(backProgress)
             }
-            // Gesture committed
             backProgress = 0f
             onBackProgressChange(0f)
-            onCommitBack()
+            onCommitRouteBack()
         } catch (_: CancellationException) {
-            // Gesture cancelled — snap back cleanly
             backProgress = 0f
             onBackProgressChange(0f)
         }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Live previous screen peeking underneath during active 1:1 predictive back scrub
-        if (backProgress > 0.001f && previousRoute != null) {
+        if (!reducedMotion && backProgress > 0.001f && previousRoute != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -89,11 +94,10 @@ fun PredictiveBackContainer(
             }
         }
 
-        // Active foreground screen with M3 Shared Axis X / Container Transform & 1:1 Back transform
-        val cornerDp = lerp(0f, LiteStreamMotion.BACK_MAX_CORNER_DP, backProgress).dp
-        val outScale = lerp(1f, LiteStreamMotion.BACK_MIN_SCALE, backProgress)
+        val cornerDp = if (reducedMotion) 0.dp else lerp(0f, LiteStreamMotion.BACK_MAX_CORNER_DP, backProgress).dp
+        val outScale = if (reducedMotion) 1f else lerp(1f, LiteStreamMotion.BACK_MIN_SCALE, backProgress)
         val shiftSign = if (swipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
-        val shiftPx = with(density) { (22.dp * backProgress).toPx() * shiftSign }
+        val shiftPx = if (reducedMotion) 0f else with(density) { (22.dp * backProgress).toPx() * shiftSign }
 
         Box(
             modifier = Modifier
@@ -112,7 +116,8 @@ fun PredictiveBackContainer(
                         from = initialState,
                         to = targetState,
                         densityPx = with(density) { LiteStreamMotion.SHARED_AXIS_SLIDE_DP.dp.toPx().toInt() },
-                        hasOrigin = playerOriginBounds != null
+                        hasOrigin = playerOriginBounds != null,
+                        reducedMotion = reducedMotion
                     )
                 },
                 label = "LiteStreamScreenTransition"
@@ -127,14 +132,17 @@ private fun buildForwardTransition(
     from: ScreenRoute,
     to: ScreenRoute,
     densityPx: Int,
-    hasOrigin: Boolean
+    hasOrigin: Boolean,
+    reducedMotion: Boolean
 ): ContentTransform {
-    // Root tab switches stay crisp and instant-feeling (fade-through)
+    if (reducedMotion) {
+        return fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+    }
+
     if (from.isRootTab && to.isRootTab) {
         return fadeIn(tween(150)) togetherWith fadeOut(tween(120))
     }
 
-    // Video Player uses M3 Container Transform expansion (310ms)
     if (to is ScreenRoute.Player) {
         val enter = scaleIn(
             initialScale = if (hasOrigin) 0.86f else 0.92f,
@@ -147,19 +155,13 @@ private fun buildForwardTransition(
         return enter togetherWith exit
     }
 
-    // All other forward navigations use 1st-party Google M3 Shared Axis X (260ms, ±30dp)
     val enter = slideInHorizontally(
         initialOffsetX = { densityPx },
         animationSpec = tween(
             durationMillis = LiteStreamMotion.SHARED_AXIS_DURATION_MS,
             easing = LiteStreamMotion.EmphasizedDecelerate
         )
-    ) + fadeIn(
-        animationSpec = tween(
-            durationMillis = 180,
-            delayMillis = 70
-        )
-    )
+    ) + fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70))
     val exit = slideOutHorizontally(
         targetOffsetX = { -densityPx },
         animationSpec = tween(

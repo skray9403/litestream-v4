@@ -1,30 +1,37 @@
 package com.litestream.app.ui.theme
 
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.litestream.app.model.ThemeMode
 
 /**
- * Locked motion constants matching LiteTune v4.0 & Pixel 8a (412x915dp) 1st-party Google app scale.
+ * Frozen Stage 10 motion constants (DESIGN_SPEC.md §1).
  */
 object LiteStreamMotion {
-    // Zero-sum rail sized for real 412dp Pixel 8a width (24dp side margins = 364dp rail)
     const val DOCK_RAIL_WIDTH_DP = 364f
     const val DOCK_HEIGHT_DP = 58f
     const val DOCK_SPRING_STIFFNESS = 920f
@@ -55,9 +62,10 @@ object LiteStreamMotion {
 }
 
 /**
- * True 1st-party Google Pixel Android 16 & Google Messages sizing tokens (calibrated for 412dp width).
+ * Frozen Stage 10 spacing, shape, and 48dp accessibility touch-target tokens (DESIGN_SPEC.md §1).
  */
 object LiteStreamTokens {
+    val MinTouchTarget = 48.dp
     val GroupOuterCorner = 24.dp
     val GroupInnerCorner = 4.dp
     val GroupRowGap = 2.dp
@@ -65,13 +73,13 @@ object LiteStreamTokens {
     val MenuWidth = 228.dp
     val MenuCorner = 22.dp
 
-    val HeroCtaHeight = 42.dp
-    val ChipHeight = 34.dp
-    val ConnectedSegmentHeight = 38.dp
-    val DetailSplitButtonHeight = 42.dp
+    val HeroCtaHeight = 48.dp
+    val ChipHeight = 36.dp
+    val ConnectedSegmentHeight = 44.dp
+    val DetailSplitButtonHeight = 48.dp
     val SettingIconBadgeSize = 40.dp
-    val SwitchWidth = 50.dp
-    val SwitchHeight = 30.dp
+    val SwitchWidth = 52.dp
+    val SwitchHeight = 32.dp
 
     fun groupedRowShape(index: Int, count: Int): RoundedCornerShape {
         return when {
@@ -106,6 +114,7 @@ data class LiteStreamExtendedColors(
     val dockPillBg: Color,
     val dockPillBorder: Color,
     val cinemaDockBg: Color,
+    val scrubberAccent: Color,
     val menuCardBg: Color,
     val menuHighlight: Color,
     val heroFadeTarget: Color
@@ -117,12 +126,13 @@ private val LightExtendedColors = LiteStreamExtendedColors(
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFEAE6DF),
     surfaceContainerHighest = Color(0xFFDFDAD1),
-    outlineSubtle = Color(0x1212141A),
+    outlineSubtle = Color(0x2112141A),
     accent = Color(0xFF3154D1),
     accentSoft = Color(0x1F3154D1),
     dockPillBg = Color(0xF7FFFFFF),
     dockPillBorder = Color(0x1712141A),
     cinemaDockBg = Color(0xEE161922),
+    scrubberAccent = Color(0xFFFF3B5C),
     menuCardBg = Color(0xFFFFFFFF),
     menuHighlight = Color(0xFFEAEFF9),
     heroFadeTarget = Color(0xFFF3F0EB)
@@ -134,18 +144,20 @@ private val DarkExtendedColors = LiteStreamExtendedColors(
     surfaceContainer = Color(0xFF171A22),
     surfaceContainerHigh = Color(0xFF1F232E),
     surfaceContainerHighest = Color(0xFF292E3C),
-    outlineSubtle = Color(0x14FFFFFF),
+    outlineSubtle = Color(0x24FFFFFF),
     accent = Color(0xFF8AA8FF),
     accentSoft = Color(0x298AA8FF),
     dockPillBg = Color(0xF21C202A),
     dockPillBorder = Color(0x24FFFFFF),
     cinemaDockBg = Color(0xF212151D),
+    scrubberAccent = Color(0xFFFF3B5C),
     menuCardBg = Color(0xFF1E212B),
     menuHighlight = Color(0x388AA8FF),
     heroFadeTarget = Color(0xFF0E1015)
 )
 
 val LocalLiteStreamColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalLiteStreamReducedMotion = staticCompositionLocalOf { false }
 
 private val LightColorScheme = lightColorScheme(
     primary = Color(0xFF14171F),
@@ -154,6 +166,8 @@ private val LightColorScheme = lightColorScheme(
     onPrimaryContainer = Color(0xFF152B69),
     secondary = Color(0xFF3154D1),
     onSecondary = Color(0xFFFFFFFF),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
     background = Color(0xFFF3F0EB),
     onBackground = Color(0xFF14161C),
     surface = Color(0xFFF3F0EB),
@@ -170,6 +184,8 @@ private val DarkColorScheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFD8E2FF),
     secondary = Color(0xFF8AA8FF),
     onSecondary = Color(0xFF0E1015),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
     background = Color(0xFF0E1015),
     onBackground = Color(0xFFF2F4FA),
     surface = Color(0xFF0E1015),
@@ -179,7 +195,7 @@ private val DarkColorScheme = darkColorScheme(
     outline = Color(0x24FFFFFF)
 )
 
-// True 1st-party Google Pixel Android 16 typography scale
+// Frozen Stage 10 typography scale — every style enforces lineHeight >= fontSize + 4.sp (UX-18)
 private val LiteStreamTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -188,55 +204,93 @@ private val LiteStreamTypography = Typography(
         lineHeight = 32.sp,
         letterSpacing = (-0.4).sp
     ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp
+    ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
+        fontSize = 18.sp,
         lineHeight = 24.sp,
-        letterSpacing = (-0.2).sp
+        letterSpacing = (-0.1).sp
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 21.sp
+        fontSize = 15.sp,
+        lineHeight = 20.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.5.sp,
+        fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp
+        fontSize = 12.5.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
-        lineHeight = 16.sp
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 15.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 16.sp,
         letterSpacing = 0.5.sp
     )
 )
 
 @Composable
 fun LiteStreamTheme(
-    darkTheme: Boolean,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val extended = if (darkTheme) DarkExtendedColors else LightExtendedColors
-    val scheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
 
-    CompositionLocalProvider(LocalLiteStreamColors provides extended) {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+
+    val scheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
+    }
+
+    val extended = if (darkTheme) DarkExtendedColors else LightExtendedColors
+
+    CompositionLocalProvider(
+        LocalLiteStreamColors provides extended,
+        LocalLiteStreamReducedMotion provides reducedMotion
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = LiteStreamTypography,

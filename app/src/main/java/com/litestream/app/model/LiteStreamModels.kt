@@ -3,10 +3,22 @@ package com.litestream.app.model
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Rect
 
+enum class ThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+enum class FeedLoadState {
+    POPULATED,
+    LOADING,
+    EMPTY_SOURCES,
+    ERROR,
+    OFFLINE
+}
+
 /**
  * All navigation destinations in LiteStream.
- * Root tabs (Home, Library) share the 2-tab persistent morphing dock.
- * All other routes morph the same root dock without unmounting it.
  */
 sealed interface ScreenRoute {
     data object Home : ScreenRoute
@@ -22,7 +34,7 @@ sealed interface ScreenRoute {
 }
 
 enum class SettingsSubpage(val title: String, val subtitle: String) {
-    SOURCES("Sources", "Aniyomi, Mihon, Stremio, JS & home servers"),
+    SOURCES("Sources", "Stremio add-ons & home servers"),
     TELEGRAM("Telegram", "Public channels & private chat streams"),
     WEBSITES("Websites", "Play videos from any site with ad-blocking"),
     VIDEO_PLAYER("Video player", "Gestures, double-tap seek & hardware decode"),
@@ -31,9 +43,9 @@ enum class SettingsSubpage(val title: String, val subtitle: String) {
     DOWNLOADS("Downloads", "Quality, folders, clean-up & Private downloads"),
     TRACKING("Tracking", "AniList, MyAnimeList, Kitsu & Trakt sync"),
     YOUTUBE("YouTube account", "Anonymous playback or Google sign-in"),
-    NOTIFICATIONS("Notifications", "New episodes, downloads & extension updates"),
+    NOTIFICATIONS("Notifications", "New episodes & extension updates"),
     NETWORK("Network", "DNS-over-HTTPS, proxy & connection retries"),
-    BATTERY("Background & battery", "Unrestricted background downloads & sync"),
+    BATTERY("Background & battery", "Unrestricted background sync"),
     PRIVACY("Privacy & security", "Incognito mode, app lock & Android permissions")
 }
 
@@ -82,6 +94,7 @@ data class MediaItem(
     val timeLeft: String,
     val downloadSize: String,
     val artworkResName: String,
+    val artworkUrl: String? = null,
     val inWatchlist: Boolean = false,
     val isDownloaded: Boolean = false,
     val episodes: List<Episode> = emptyList(),
@@ -98,7 +111,8 @@ data class CastDevice(
 @Immutable
 data class ContextMenuRequest(
     val itemId: String,
-    val anchorBoundsInRoot: Rect
+    val anchorBoundsInRoot: Rect,
+    val episodeIndex: Int? = null
 )
 
 @Immutable
@@ -115,28 +129,28 @@ data class PlayerUiState(
     val anime4kEnabled: Boolean = false,
     val isLandscapeFullscreen: Boolean = false,
     val isLocked: Boolean = false,
+    val isInPipMode: Boolean = false,
     val activeTabIndex: Int = 0, // 0 = Sources, 1 = Episodes
     val showAudioSheet: Boolean = false,
-    val showCastSheet: Boolean = false,
     val showMoreDrawer: Boolean = false,
-    val connectedCastDeviceId: String? = null
+    val connectedCastDeviceId: String? = null,
+    val streamError: String? = null
 )
 
-/**
- * Complete state backing all 13 Yumeiro-derived Settings sub-pages.
- */
 @Immutable
 data class AppSettingsState(
+    val profileName: String = "Local Profile",
+    val dynamicColor: Boolean = false,
     // Sources
     val stremioAddonEnabled: Boolean = true,
-    val aniyomiRepoEnabled: Boolean = true,
+    val aniyomiRepoEnabled: Boolean = false,
     val jellyfinServerEnabled: Boolean = true,
     val autoUpdateExtensions: Boolean = true,
-    // Telegram
+    // Telegram (P2)
     val telegramSignedIn: Boolean = false,
     val telegramStreamCache: Boolean = true,
     val telegramParallelChunks: String = "4",
-    // Websites
+    // Websites (P2)
     val webAdBlocker: Boolean = true,
     val webBlockPopups: Boolean = true,
     val webDesktopUserAgent: Boolean = false,
@@ -157,7 +171,7 @@ data class AppSettingsState(
     val subtitleFontSize: String = "Medium",
     val autoSkipIntro: Boolean = true,
     val autoSkipOutro: Boolean = false,
-    // Downloads
+    // Downloads (P2)
     val askBeforeDownload: Boolean = true,
     val downloadWith: String = "ADM",
     val autoDeleteWatched: String = "Never",
@@ -173,7 +187,7 @@ data class AppSettingsState(
     val aniListConnected: Boolean = true,
     val malConnected: Boolean = false,
     val autoScrobbleAt80: Boolean = true,
-    // YouTube account
+    // YouTube account (P2)
     val youtubeSignedIn: Boolean = false,
     val youtubeSponsorBlock: Boolean = true,
     val youtubeReturnDislikes: Boolean = true,
@@ -195,7 +209,8 @@ data class AppSettingsState(
 )
 
 object LiteStreamCatalog {
-    val filterChips = listOf("All", "Originals", "Movies", "Series", "Sci-Fi", "Drama", "Thriller")
+    // UX-07 fix: filter chips strictly match real catalog categories (no guaranteed-empty "Series" chip)
+    val filterChips = listOf("All", "Originals", "Movies", "Sci-Fi", "Drama", "Thriller")
     val audioTracks = listOf("English · Dolby Atmos", "Hindi · 5.1 Surround", "English · Stereo")
     val subtitleTracks = listOf("English (CC)", "Hindi", "Off")
     val speeds = listOf("0.75×", "1.0×", "1.25×", "1.5×", "2.0×")

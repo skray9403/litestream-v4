@@ -1,0 +1,52 @@
+/* LiteStream Design System Tokens (Stage 7 — Material 3 Expressive) */
+:root, [data-theme="light"] {
+  --md-primary: #14171F;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #DDE5FF;
+  --md-on-primary-container: #152B69;
+  --md-secondary: #3154D1;
+  --md-on-secondary: #FFFFFF;
+  --md-error: #B3261E;
+  --md-on-error: #FFFFFF;
+  --md-surface: #F3F0EB;
+  --md-surface-container-lowest: #FFFFFF;
+  --md-surface-container-low: #F8F6F2;
+  --md-surface-container: #FFFFFF;
+  --md-surface-container-high: #EAE6DF;
+  --md-surface-container-highest: #DFDAD1;
+  --md-on-surface: #14161C;
+  --md-on-surface-variant: #5A6070;
+  --md-outline: rgba(18, 20, 26, 0.13);
+  --ls-cinema-dock-bg: rgba(22, 25, 34, 0.93);
+  --ls-scrubber-accent: #FF3B5C;
+
+  --ls-radius-xs: 4px;
+  --ls-radius-sm: 10px;
+  --ls-radius-md: 12px;
+  --ls-radius-lg: 22px;
+  --ls-radius-xl: 24px;
+  --ls-radius-pill: 999px;
+  --ls-touch-min: 48px;
+}
+
+[data-theme="dark"] {
+  --md-primary: #F2F4FA;
+  --md-on-primary: #0E1015;
+  --md-primary-container: #24335E;
+  --md-on-primary-container: #D8E2FF;
+  --md-secondary: #8AA8FF;
+  --md-on-secondary: #0E1015;
+  --md-error: #F2B8B5;
+  --md-on-error: #601410;
+  --md-surface: #0E1015;
+  --md-surface-container-lowest: #0A0C10;
+  --md-surface-container-low: #13161D;
+  --md-surface-container: #171A22;
+  --md-surface-container-high: #1F232E;
+  --md-surface-container-highest: #292E3C;
+  --md-on-surface: #F2F4FA;
+  --md-on-surface-variant: #9AA2B4;
+  --md-outline: rgba(255, 255, 255, 0.14);
+  --ls-cinema-dock-bg: rgba(18, 21, 29, 0.95);
+  --ls-scrubber-accent: #FF3B5C;
+}

@@ -7,7 +7,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -25,8 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FastRewind
 import androidx.compose.material.icons.outlined.Home
@@ -34,7 +32,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,30 +39,43 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import com.litestream.app.R
 import com.litestream.app.model.ScreenRoute
 import com.litestream.app.ui.theme.LiteStreamMotion
 import com.litestream.app.ui.theme.LocalLiteStreamColors
 
 /**
- * Exact zero-sum 364dp geometry calibrated for 412dp Pixel 8a width:
+ * Frozen Stage 10 zero-sum 364dp geometry:
  * leftW + leftGap + centerW + rightGap + rightW == 364dp ALWAYS.
+ * - Portrait Player uses roomy 2-capsule Cinema dock (58 + 10 + 296 = 364dp) after moving
+ *   Cast / Audio & CC / Settings to the portrait action pill strip (DEC-003).
+ * - SettingsHub uses RightCapsuleMode.NONE (UX-06 fix).
  */
 @Immutable
 data class DockSpec(
@@ -80,45 +90,43 @@ data class DockSpec(
     val opTitle: Float,
     val opSearch: Float,
     val opPlayer: Float,
-    val rightCast: Float,
-    val rightCc: Float,
     val rightMode: RightCapsuleMode,
     val cinema: Boolean
 )
 
-enum class RightCapsuleMode { SEARCH, MORE, GEAR, NONE }
+enum class RightCapsuleMode { SEARCH, MORE, NONE }
 
 fun dockSpecFor(route: ScreenRoute): DockSpec = when (route) {
     ScreenRoute.Home -> DockSpec(
         leftW = 0f, leftGap = 0f, centerW = 296f, rightGap = 10f, rightW = 58f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 1f, opTitle = 0f, opSearch = 0f, opPlayer = 0f,
-        rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.SEARCH, cinema = false
+        rightMode = RightCapsuleMode.SEARCH, cinema = false
     )
     ScreenRoute.Library -> DockSpec(
         leftW = 0f, leftGap = 0f, centerW = 296f, rightGap = 10f, rightW = 58f,
         leftIconMorph = 0f, tabPos = 1f, opTabs = 1f, opTitle = 0f, opSearch = 0f, opPlayer = 0f,
-        rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.SEARCH, cinema = false
+        rightMode = RightCapsuleMode.SEARCH, cinema = false
     )
     ScreenRoute.Search -> DockSpec(
         leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
         leftIconMorph = 1f, tabPos = 0f, opTabs = 0f, opTitle = 0f, opSearch = 1f, opPlayer = 0f,
-        rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.NONE, cinema = false
+        rightMode = RightCapsuleMode.NONE, cinema = false
     )
     is ScreenRoute.Player -> DockSpec(
-        leftW = 58f, leftGap = 8f, centerW = 158f, rightGap = 8f, rightW = 132f,
+        leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 0f, opSearch = 0f, opPlayer = 1f,
-        rightCast = 1f, rightCc = 1f, rightMode = RightCapsuleMode.GEAR, cinema = true
+        rightMode = RightCapsuleMode.NONE, cinema = true
     )
-    is ScreenRoute.Detail,
-    ScreenRoute.SettingsHub -> DockSpec(
+    is ScreenRoute.Detail -> DockSpec(
         leftW = 58f, leftGap = 9f, centerW = 230f, rightGap = 9f, rightW = 58f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 1f, opSearch = 0f, opPlayer = 0f,
-        rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.MORE, cinema = false
+        rightMode = RightCapsuleMode.MORE, cinema = false
     )
+    ScreenRoute.SettingsHub,
     is ScreenRoute.SettingsSub -> DockSpec(
         leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 1f, opSearch = 0f, opPlayer = 0f,
-        rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.NONE, cinema = false
+        rightMode = RightCapsuleMode.NONE, cinema = false
     )
 }
 
@@ -136,8 +144,6 @@ fun lerpDockSpec(from: DockSpec, to: DockSpec, fraction: Float): DockSpec {
         opTitle = lerp(from.opTitle, to.opTitle, t),
         opSearch = lerp(from.opSearch, to.opSearch, t),
         opPlayer = lerp(from.opPlayer, to.opPlayer, t),
-        rightCast = lerp(from.rightCast, to.rightCast, t),
-        rightCc = lerp(from.rightCc, to.rightCc, t),
         rightMode = if (t < 0.5f) from.rightMode else to.rightMode,
         cinema = if (t < 0.5f) from.cinema else to.cinema
     )
@@ -160,15 +166,20 @@ fun MorphingBottomBar(
     onRewindClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
     onForwardClick: () -> Unit,
-    onCastClick: () -> Unit,
-    onCcClick: () -> Unit,
-    onMoreOrGearClick: () -> Unit,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = LocalLiteStreamColors.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
     val fitScale = ((screenWidthDp - 24f) / LiteStreamMotion.DOCK_RAIL_WIDTH_DP).coerceAtMost(1f)
     val dockH = LiteStreamMotion.DOCK_HEIGHT_DP.dp
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute is ScreenRoute.Search) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
 
     val baseSpec = remember(currentRoute) { dockSpecFor(currentRoute) }
     val targetSpec = if (predictiveBackProgress > 0f && previousRoute != null) {
@@ -208,6 +219,12 @@ fun MorphingBottomBar(
     val capsuleFg by animateColorAsState(if (targetSpec.cinema) Color.White else MaterialTheme.colorScheme.onSurface, label = "capsuleFg")
     val capsuleBorder by animateColorAsState(if (targetSpec.cinema) Color.White.copy(alpha = 0.14f) else ext.dockPillBorder, label = "capsuleBorder")
 
+    val backCd = if (currentRoute is ScreenRoute.Search) {
+        stringResource(R.string.cd_close_search)
+    } else {
+        stringResource(R.string.cd_navigate_back)
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -233,7 +250,11 @@ fun MorphingBottomBar(
                     modifier = Modifier
                         .width(leftW.dp)
                         .height(dockH)
-                        .alpha((leftW / 58f).coerceIn(0f, 1f)),
+                        .graphicsLayer { alpha = (leftW / 58f).coerceIn(0f, 1f) }
+                        .semantics {
+                            contentDescription = backCd
+                            role = Role.Button
+                        },
                     shape = CircleShape,
                     color = capsuleBg,
                     border = BorderStroke(1.dp, capsuleBorder),
@@ -275,8 +296,20 @@ fun MorphingBottomBar(
                                     .background(MaterialTheme.colorScheme.primary)
                             )
                             Row(modifier = Modifier.fillMaxSize()) {
-                                DockTabItem("Home", tabPos < 0.5f, Icons.Outlined.Home, { onSelectTab(ScreenRoute.Home) }, Modifier.weight(1f))
-                                DockTabItem("Library", tabPos >= 0.5f, Icons.Outlined.VideoLibrary, { onSelectTab(ScreenRoute.Library) }, Modifier.weight(1f))
+                                DockTabItem(
+                                    label = stringResource(R.string.nav_home),
+                                    selected = tabPos < 0.5f,
+                                    icon = Icons.Outlined.Home,
+                                    onClick = { onSelectTab(ScreenRoute.Home) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                DockTabItem(
+                                    label = stringResource(R.string.nav_library),
+                                    selected = tabPos >= 0.5f,
+                                    icon = Icons.Outlined.VideoLibrary,
+                                    onClick = { onSelectTab(ScreenRoute.Library) },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -304,10 +337,10 @@ fun MorphingBottomBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 16.dp)
+                                .padding(start = 16.dp, end = 6.dp)
                                 .alpha(opSearch),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                             BasicTextField(
@@ -318,12 +351,34 @@ fun MorphingBottomBar(
                                 cursorBrush = SolidColor(ext.accent),
                                 decorationBox = { inner ->
                                     if (searchQuery.isEmpty()) {
-                                        Text("Search movies, shows, sources…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            text = stringResource(R.string.search_placeholder),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                     inner()
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(searchFocusRequester)
                             )
+                            if (searchQuery.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .clickable(onClick = { onSearchQueryChange("") }),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.cd_clear_search),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -332,16 +387,22 @@ fun MorphingBottomBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 10.dp)
+                                .padding(horizontal = 18.dp)
                                 .alpha(opPlayer),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onRewindClick), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.FastRewind, contentDescription = "Rewind 10s", tint = Color.White, modifier = Modifier.size(21.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onRewindClick),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.FastRewind, contentDescription = stringResource(R.string.cd_rewind_10), tint = Color.White, modifier = Modifier.size(24.dp))
                             }
                             Surface(
-                                modifier = Modifier.size(width = 48.dp, height = 40.dp),
+                                modifier = Modifier.size(width = 64.dp, height = 44.dp),
                                 shape = RoundedCornerShape(playCorner),
                                 color = Color(0xFF7B93F5),
                                 onClick = onPlayPauseClick
@@ -349,14 +410,20 @@ fun MorphingBottomBar(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                        contentDescription = if (isPlaying) "Pause" else "Play",
+                                        contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
                                         tint = Color(0xFF0E1325),
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onForwardClick), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.FastForward, contentDescription = "Forward 10s", tint = Color.White, modifier = Modifier.size(21.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onForwardClick),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.FastForward, contentDescription = stringResource(R.string.cd_forward_10), tint = Color.White, modifier = Modifier.size(24.dp))
                             }
                         }
                     }
@@ -370,45 +437,23 @@ fun MorphingBottomBar(
                     modifier = Modifier
                         .width(rightW.dp)
                         .height(dockH)
-                        .alpha((rightW / 58f).coerceIn(0f, 1f)),
+                        .graphicsLayer { alpha = (rightW / 58f).coerceIn(0f, 1f) },
                     shape = CircleShape,
                     color = capsuleBg,
                     border = BorderStroke(1.dp, capsuleBorder),
-                    shadowElevation = 8.dp
+                    shadowElevation = 8.dp,
+                    onClick = {
+                        if (targetSpec.rightMode == RightCapsuleMode.SEARCH) onSearchClick()
+                        else onMoreClick()
+                    }
                 ) {
-                    if (targetSpec.rightMode == RightCapsuleMode.GEAR && rightW > 96f) {
-                        Row(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onCastClick), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(19.dp))
-                            }
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onCcClick), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.ClosedCaption, contentDescription = "Audio & Subtitles", tint = Color.White, modifier = Modifier.size(20.dp))
-                            }
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onMoreOrGearClick), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Settings, contentDescription = "Player settings", tint = Color.White, modifier = Modifier.size(19.dp))
-                            }
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clickable {
-                                    if (targetSpec.rightMode == RightCapsuleMode.SEARCH) onSearchClick()
-                                    else onMoreOrGearClick()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (targetSpec.rightMode == RightCapsuleMode.SEARCH) Icons.Outlined.Search else Icons.Outlined.MoreVert,
-                                contentDescription = if (targetSpec.rightMode == RightCapsuleMode.SEARCH) "Search" else "More options",
-                                tint = capsuleFg,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (targetSpec.rightMode == RightCapsuleMode.SEARCH) Icons.Outlined.Search else Icons.Outlined.MoreVert,
+                            contentDescription = stringResource(if (targetSpec.rightMode == RightCapsuleMode.SEARCH) R.string.cd_search else R.string.cd_more_options),
+                            tint = capsuleFg,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             }
@@ -431,11 +476,12 @@ private fun DockTabItem(
     Row(
         modifier = modifier
             .fillMaxHeight()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
+            .clip(CircleShape)
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            }
+            .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
     ) {

@@ -1,28 +1,28 @@
 package com.litestream.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.automirrored.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +32,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,10 +72,6 @@ fun PixelGroupedColumn(
     }
 }
 
-/**
- * True 1st-party Pixel Android 16 Settings row (matches 1000102819.png):
- * 40dp pastel circular icon badge, 16sp Medium title, 13.5sp subtitle, 16dp H / 14dp V padding.
- */
 @Composable
 fun PixelSettingNavRow(
     title: String,
@@ -93,6 +93,7 @@ fun PixelSettingNavRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = 60.dp)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -130,15 +131,14 @@ fun PixelSettingNavRow(
                 Surface(shape = CircleShape, color = ext.surfaceContainerHigh) {
                     Text(
                         text = badgeText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
             Icon(
-                imageVector = Icons.Outlined.ChevronRight,
+                imageVector = Icons.AutoMirrored.Outlined.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                 modifier = Modifier.size(20.dp)
@@ -147,6 +147,10 @@ fun PixelSettingNavRow(
     }
 }
 
+/**
+ * UX-05 fix: Uses official Material 3 Switch with onCheckedChange = null inside a whole-row
+ * Modifier.toggleable(role = Role.Switch) so TalkBack announces a single accessible switch target.
+ */
 @Composable
 fun PixelSwitchRow(
     title: String,
@@ -159,12 +163,19 @@ fun PixelSwitchRow(
     Surface(
         shape = shape,
         color = ext.settingsRowSurface,
-        onClick = { onCheckedChange(!checked) },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = 60.dp)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -175,36 +186,11 @@ fun PixelSwitchRow(
                     Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            CompactPixelSwitch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(
+                checked = checked,
+                onCheckedChange = null
+            )
         }
-    }
-}
-
-/**
- * True 1st-party Google Messages / Pixel M3 Switch (50x30dp).
- */
-@Composable
-fun CompactPixelSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    val ext = LocalLiteStreamColors.current
-    val trackColor by animateColorAsState(if (checked) ext.accent else ext.surfaceContainerHighest, label = "switchTrack")
-    val thumbOffset by animateDpAsState(if (checked) 23.dp else 4.dp, LiteStreamMotion.dockSpring(), label = "switchThumb")
-    val thumbSize by animateDpAsState(if (checked) 22.dp else 18.dp, LiteStreamMotion.dockSpring(), label = "switchThumbSize")
-
-    Box(
-        modifier = Modifier
-            .size(width = LiteStreamTokens.SwitchWidth, height = LiteStreamTokens.SwitchHeight)
-            .clip(CircleShape)
-            .background(trackColor)
-            .clickable { onCheckedChange(!checked) },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(thumbSize)
-                .clip(CircleShape)
-                .background(if (checked) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-        )
     }
 }
 
@@ -242,19 +228,20 @@ fun PixelChipGroupRow(
 @Composable
 fun CompactM3Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val ext = LocalLiteStreamColors.current
-    val corner by animateDpAsState(if (selected) 17.dp else 10.dp, LiteStreamMotion.dockSpring(), label = "chipCorner")
+    val corner by animateDpAsState(if (selected) 20.dp else 10.dp, LiteStreamMotion.dockSpring(), label = "chipCorner")
     Surface(
-        modifier = modifier.height(LiteStreamTokens.ChipHeight),
+        modifier = modifier
+            .defaultMinSize(minHeight = 40.dp)
+            .semantics { this.selected = selected },
         shape = RoundedCornerShape(corner),
         color = if (selected) MaterialTheme.colorScheme.primary else ext.surfaceContainer,
         border = if (selected) null else BorderStroke(1.dp, ext.outlineSubtle),
         onClick = onClick
     ) {
-        Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Text(
                 text = label,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
@@ -271,19 +258,25 @@ fun ConnectedSegmentedBar(
 ) {
     val ext = LocalLiteStreamColors.current
     Row(
-        modifier = modifier.fillMaxWidth().height(LiteStreamTokens.ConnectedSegmentHeight),
+        modifier = modifier.fillMaxWidth().height(LiteStreamTokens.MinTouchTarget),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEachIndexed { index, label ->
             val isSelected = index == selectedIndex
             val shape = when {
                 isSelected -> CircleShape
-                index == 0 -> RoundedCornerShape(topStart = 19.dp, bottomStart = 19.dp, topEnd = 6.dp, bottomEnd = 6.dp)
-                index == options.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 19.dp, bottomEnd = 19.dp)
+                index == 0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                index == options.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
                 else -> RoundedCornerShape(6.dp)
             }
             Surface(
-                modifier = Modifier.weight(1f).height(LiteStreamTokens.ConnectedSegmentHeight),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(LiteStreamTokens.MinTouchTarget)
+                    .semantics {
+                        role = Role.Tab
+                        selected = isSelected
+                    },
                 shape = shape,
                 color = if (isSelected) MaterialTheme.colorScheme.primary else ext.surfaceContainerHigh,
                 onClick = { onSelect(index) }
@@ -291,7 +284,7 @@ fun ConnectedSegmentedBar(
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = label,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1

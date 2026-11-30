@@ -15,9 +15,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,9 +47,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -62,9 +67,12 @@ import kotlin.math.roundToInt
 private enum class ElevatedSubmenu { DOWNLOAD, CAST }
 
 /**
- * Zero-Glitch 1st-Party Anchored 2-Layer Floating Context Menu.
- * Uses a single-pass deterministic [Layout] inside a root [Popup] so the menu measures
- * and places itself in the exact same frame—completely eliminating 2-frame jump/clip glitches.
+ * Stage 11 Slice 5 — SplitContextMenuOverlay (frozen DESIGN_SPEC.md §2.8):
+ * - Single-pass deterministic Popup Layout (zero 2-frame jump)
+ * - >=48dp minimum row heights for 200% font scaling (UX-03, UX-15)
+ * - Dynamic Layer 2 submenu anchoring via measured parent row Y (UX-15)
+ * - Episode-aware header & Play label (UX-09)
+ * - Direct Cast device connect (UX-10) and functional Remove with Undo (UX-09)
  */
 @Composable
 fun SplitContextMenuOverlay(
@@ -74,13 +82,20 @@ fun SplitContextMenuOverlay(
     onPlay: () -> Unit,
     onToggleWatchlist: () -> Unit,
     onDownloadQuality: (String) -> Unit,
-    onCast: () -> Unit
+    onCastDevice: (String) -> Unit,
+    onRemove: () -> Unit
 ) {
     if (request == null || item == null) return
 
     val ext = LocalLiteStreamColors.current
     val density = LocalDensity.current
     var activeSub by remember(request) { mutableStateOf<ElevatedSubmenu?>(null) }
+    var downloadRowY by remember(request) { mutableIntStateOf(0) }
+    var castRowY by remember(request) { mutableIntStateOf(0) }
+
+    val ep = request.episodeIndex?.let { item.episodes.getOrNull(it) }
+    val headerLabel = if (ep != null) "${item.title} · ${ep.code}" else "${item.title} · ${item.qualityBadge}"
+    val playLabel = if (ep != null) "Play ${ep.code}" else "Play now"
 
     val parentAlpha by animateFloatAsState(if (activeSub != null) 0.38f else 1f, tween(160), label = "parentAlpha")
     val parentScale by animateFloatAsState(if (activeSub != null) 0.98f else 1f, tween(160), label = "parentScale")
@@ -104,7 +119,6 @@ fun SplitContextMenuOverlay(
             val gapPx = with(density) { 6.dp.roundToPx() }
             val topGuardPx = with(density) { 44.dp.roundToPx() }
 
-            // Single-pass deterministic placement: zero onSizeChanged jump!
             Layout(
                 content = {
                     Box(modifier = Modifier.width(LiteStreamTokens.MenuWidth)) {
@@ -124,39 +138,49 @@ fun SplitContextMenuOverlay(
                         ) {
                             Column(modifier = Modifier.padding(8.dp)) {
                                 Text(
-                                    text = "${item.title} · ${item.qualityBadge}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    text = headerLabel,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
-                                MenuActionRow(Icons.Outlined.PlayArrow, "Play now", null) { onPlay(); onDismiss() }
+                                MenuActionRow(Icons.Outlined.PlayArrow, playLabel, null) { onPlay(); onDismiss() }
                                 MenuActionRow(
                                     Icons.Outlined.BookmarkBorder,
                                     if (item.inWatchlist) "Saved" else "Watchlist",
                                     if (item.inWatchlist) "✓" else "+"
                                 ) { onToggleWatchlist(); onDismiss() }
-                                MenuActionRow(Icons.Outlined.Download, "Download", "›") { activeSub = ElevatedSubmenu.DOWNLOAD }
-                                MenuActionRow(Icons.Outlined.Cast, "Cast to TV", "›") { activeSub = ElevatedSubmenu.CAST }
+                                MenuActionRow(
+                                    icon = Icons.Outlined.Download,
+                                    label = "Download",
+                                    trailing = "›",
+                                    modifier = Modifier.onGloballyPositioned { downloadRowY = it.positionInParent().y.roundToInt() }
+                                ) { activeSub = ElevatedSubmenu.DOWNLOAD }
+                                MenuActionRow(
+                                    icon = Icons.Outlined.Cast,
+                                    label = "Cast to TV",
+                                    trailing = "›",
+                                    modifier = Modifier.onGloballyPositioned { castRowY = it.positionInParent().y.roundToInt() }
+                                ) { activeSub = ElevatedSubmenu.CAST }
                                 MenuActionRow(
                                     icon = Icons.Outlined.DeleteOutline,
                                     label = "Remove",
                                     trailing = null,
-                                    tint = Color(0xFFDC2626)
-                                ) { onDismiss() }
+                                    tint = MaterialTheme.colorScheme.error
+                                ) { onRemove(); onDismiss() }
                             }
                         }
 
-                        // Layer 2: Elevated Submenu Card aligned directly over the clicked row
+                        // Layer 2: Elevated Submenu Card dynamically anchored over clicked parent row (UX-15)
+                        val anchorOffsetY = if (activeSub == ElevatedSubmenu.CAST) castRowY else downloadRowY
                         AnimatedVisibility(
                             visible = activeSub != null,
                             enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.95f, animationSpec = tween(170)),
                             exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.95f, animationSpec = tween(110)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = if (activeSub == ElevatedSubmenu.CAST) 136.dp else 92.dp)
+                                .offset { IntOffset(0, anchorOffsetY) }
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(LiteStreamTokens.MenuCorner),
@@ -178,7 +202,7 @@ fun SplitContextMenuOverlay(
                                             MenuActionRow(Icons.Outlined.Cast, "Cast to TV", "⌄") { activeSub = null }
                                             HorizontalDivider(color = ext.outlineSubtle, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                                             LiteStreamCatalog.castDevices.forEach { dev ->
-                                                SubmenuActionRow(dev.name, "›") { onCast(); onDismiss() }
+                                                SubmenuActionRow(dev.name, "›") { onCastDevice(dev.id); onDismiss() }
                                             }
                                         }
                                         null -> Unit
@@ -217,21 +241,26 @@ private fun MenuActionRow(
     label: String,
     trailing: String?,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-            Text(text = label, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = tint, maxLines = 1)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) {
             Text(text = trailing, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -244,14 +273,14 @@ private fun SubmenuActionRow(label: String, meta: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget)
             .clip(RoundedCornerShape(11.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        Text(text = meta, fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(text = meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

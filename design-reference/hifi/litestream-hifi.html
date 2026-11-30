@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LiteStream — Stage 8 High-Fidelity Visual Design</title>
+<style>
+  :root, [data-theme="light"] {
+    --md-primary: #14171F;
+    --md-on-primary: #FFFFFF;
+    --md-primary-container: #DDE5FF;
+    --md-on-primary-container: #152B69;
+    --md-secondary: #3154D1;
+    --md-on-secondary: #FFFFFF;
+    --md-error: #B3261E;
+    --md-on-error: #FFFFFF;
+    --md-surface: #F3F0EB;
+    --md-surface-lowest: #FFFFFF;
+    --md-surface-container: #FFFFFF;
+    --md-surface-high: #EAE6DF;
+    --md-surface-highest: #DFDAD1;
+    --md-on-surface: #14161C;
+    --md-on-surface-variant: #5A6070;
+    --md-outline: rgba(18, 20, 26, 0.13);
+    --ls-settings-canvas: #F3F0EB;
+    --ls-dock-bg: rgba(255, 255, 255, 0.97);
+    --ls-cinema-dock-bg: rgba(22, 25, 34, 0.94);
+    --ls-scrubber: #FF3B5C;
+    --ls-page-bg: #E6E2DA;
+  }
+  [data-theme="dark"] {
+    --md-primary: #F2F4FA;
+    --md-on-primary: #0E1015;
+    --md-primary-container: #24335E;
+    --md-on-primary-container: #D8E2FF;
+    --md-secondary: #8AA8FF;
+    --md-on-secondary: #0E1015;
+    --md-error: #F2B8B5;
+    --md-on-error: #601410;
+    --md-surface: #0E1015;
+    --md-surface-lowest: #0A0C10;
+    --md-surface-container: #171A22;
+    --md-surface-high: #1F232E;
+    --md-surface-highest: #292E3C;
+    --md-on-surface: #F2F4FA;
+    --md-on-surface-variant: #9AA2B4;
+    --md-outline: rgba(255, 255, 255, 0.14);
+    --ls-settings-canvas: #0A0C10;
+    --ls-dock-bg: rgba(28, 32, 42, 0.95);
+    --ls-cinema-dock-bg: rgba(18, 21, 29, 0.95);
+    --ls-scrubber: #FF3B5C;
+    --ls-page-bg: #07080B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    background: var(--ls-page-bg);
+    color: var(--md-on-surface);
+    padding: 16px;
+    transition: background 0.2s, color 0.2s;
+  }
+  .toolbar {
+    max-width: 1120px;
+    margin: 0 auto 16px;
+    background: var(--md-surface-container);
+    border: 1px solid var(--md-outline);
+    border-radius: 18px;
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .toolbar h1 { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; }
+  .toolbar-sub { font-size: 12px; color: var(--md-on-surface-variant); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; background: var(--md-surface-high); padding: 3px; border-radius: 999px; gap: 2px; }
+  .seg button {
+    border: none; background: transparent; color: var(--md-on-surface-variant);
+    padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .seg button.active { background: var(--md-primary); color: var(--md-on-primary); }
+
+  .canvas-wrap { max-width: 1120px; margin: 0 auto; display: flex; justify-content: center; }
+  .device {
+    background: var(--md-surface);
+    border: 1px solid var(--md-outline);
+    border-radius: 28px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 18px 42px rgba(0,0,0,0.18);
+  }
+  .device.compact { width: 412px; min-height: 780px; }
+  .device.medium { width: 720px; min-height: 680px; }
+  .device.expanded { width: 1024px; min-height: 680px; }
+  .shell { display: flex; flex: 1; position: relative; }
+  .rail {
+    width: 82px; background: var(--md-surface-container); border-right: 1px solid var(--md-outline);
+    padding: 16px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .rail-btn {
+    width: 64px; min-height: 52px; border-radius: 16px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 11px; font-weight: 600;
+    color: var(--md-on-surface-variant); gap: 3px;
+  }
+  .rail-btn.active { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+  .content { flex: 1; display: flex; flex-direction: column; padding-bottom: 92px; min-width: 0; }
+  .device.medium .content, .device.expanded .content { padding-bottom: 20px; }
+  .pad { padding: 16px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+
+  /* Hero */
+  .hero {
+    height: 360px; position: relative; padding: 14px 16px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: linear-gradient(155deg, #283A52 0%, #141C2B 55%, #0A0D14 100%);
+    color: #fff;
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,0.42) 0%, transparent 34%, rgba(0,0,0,0.5) 68%, var(--md-surface) 100%);
+  }
+  .hero > * { position: relative; z-index: 1; }
+  .icon-pill {
+    width: 48px; height: 48px; border-radius: 999px; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 13px; font-weight: 700;
+    background: rgba(0,0,0,0.38); color: #fff;
+  }
+  .icon-pill.surface { background: var(--md-surface-container); color: var(--md-on-surface); border: 1px solid var(--md-outline); }
+  .icon-pill.primary-cont { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+  .cta-hero {
+    height: 48px; padding: 0 20px; border-radius: 999px; background: #fff; color: #14171F;
+    font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .squircle-48 {
+    width: 48px; height: 48px; border-radius: 14px; background: var(--md-secondary); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700;
+  }
+  .chip-row { display: flex; gap: 8px; overflow: hidden; padding: 4px 16px 8px; }
+  .chip {
+    min-height: 36px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    background: var(--md-surface-container); color: var(--md-on-surface-variant);
+    border: 1px solid var(--md-outline); display: inline-flex; align-items: center; white-space: nowrap;
+  }
+  .chip.selected { background: var(--md-primary); color: var(--md-on-primary); border-radius: 999px; border-color: transparent; }
+
+  /* Cards */
+  .rail-scroll { display: flex; gap: 12px; padding: 0 16px; overflow: hidden; }
+  .cw-card { width: 204px; flex-shrink: 0; }
+  .cw-thumb {
+    height: 118px; border-radius: 12px; position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #283A52, #111827);
+  }
+  .cw-thumb.b { background: linear-gradient(135deg, #1E2D3B, #0B1219); }
+  .cw-thumb.c { background: linear-gradient(135deg, #423E37, #1A1815); }
+  .poster-card { width: 126px; flex-shrink: 0; }
+  .poster-thumb {
+    height: 184px; border-radius: 12px; position: relative; overflow: hidden; padding: 10px;
+    display: flex; align-items: flex-end; color: #fff; font-weight: 700; font-size: 14px; line-height: 19px;
+    background: linear-gradient(160deg, #4A2C4A, #160D1A);
+  }
+  .poster-thumb.b { background: linear-gradient(160deg, #3E6A52, #122118); }
+  .poster-thumb.c { background: linear-gradient(160deg, #6B482B, #1D120A); }
+  .prog-track { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.35); }
+  .prog-bar { height: 3px; border-radius: 999px; background: #fff; width: 68%; }
+
+  /* Segmented bar */
+  .seg-bar { display: flex; gap: 3px; }
+  .seg-bar > div {
+    flex: 1; height: 44px; background: var(--md-surface-high); color: var(--md-on-surface-variant);
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; border-radius: 8px;
+  }
+  .seg-bar > div:first-child { border-radius: 22px 6px 6px 22px; }
+  .seg-bar > div:last-child { border-radius: 6px 22px 22px 6px; }
+  .seg-bar > div.active { background: var(--md-primary); color: var(--md-on-primary); border-radius: 999px; }
+
+  /* Settings grouped rows */
+  .settings-bg { background: var(--ls-settings-canvas); }
+  .sec-lbl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px; color: var(--md-secondary); padding: 12px 4px 6px; text-transform: uppercase; }
+  .grp { display: flex; flex-direction: column; gap: 2px; }
+  .grp-row {
+    background: var(--md-surface-container); padding: 14px 16px; min-height: 60px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 4px;
+  }
+  .grp-row:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+  .grp-row:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+  .badge-ico { width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+  .m3-switch { width: 52px; height: 32px; border-radius: 999px; background: var(--md-secondary); position: relative; flex-shrink: 0; }
+  .m3-switch::after { content: ""; position: absolute; width: 24px; height: 24px; border-radius: 999px; background: #fff; top: 4px; right: 4px; }
+  .m3-switch.off { background: var(--md-surface-highest); border: 2px solid var(--md-on-surface-variant); }
+  .m3-switch.off::after { width: 16px; height: 16px; top: 6px; left: 6px; right: auto; background: var(--md-on-surface-variant); }
+
+  /* Dock */
+  .dock {
+    position: absolute; bottom: 14px; left: 16px; right: 16px; height: 58px;
+    display: flex; gap: 8px; align-items: center; justify-content: center; z-index: 5;
+  }
+  .dock-pill {
+    height: 58px; border-radius: 999px; background: var(--ls-dock-bg); color: var(--md-on-surface);
+    border: 1px solid var(--md-outline); box-shadow: 0 8px 20px rgba(0,0,0,0.16);
+    display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; padding: 0 14px;
+  }
+  .dock-pill.cinema { background: var(--ls-cinema-dock-bg); color: #fff; border-color: rgba(255,255,255,0.14); }
+  .play-sq { width: 64px; height: 42px; border-radius: 14px; background: #7B93F5; color: #0E1325; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+  .player-action-strip { display: flex; gap: 8px; }
+  .player-action-pill {
+    flex: 1; height: 48px; border-radius: 999px; background: var(--md-surface-high);
+    color: var(--md-on-surface); font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid var(--md-outline);
+  }
+  .transport-btn { width: 48px; height: 48px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; font-weight: 700; }
+
+  /* Player */
+  .player-frame {
+    background: linear-gradient(155deg, #283A52, #0C1018); color: #fff;
+    height: 232px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; position: relative;
+  }
+  .scrubber { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.3); position: relative; margin-top: 6px; }
+  .scrubber-fill { height: 4px; width: 67%; border-radius: 999px; background: var(--ls-scrubber); }
+  .src-card {
+    background: var(--md-surface-container); border-radius: 12px; padding: 12px 14px;
+    border: 1px solid transparent; display: flex; align-items: center; gap: 10px;
+  }
+  .src-card.active { background: var(--md-primary-container); color: var(--md-on-primary-container); border-color: var(--md-secondary); }
+  .two-pane { display: flex; gap: 16px; flex: 1; }
+  .pane-l { flex: 0 0 42%; display: flex; flex-direction: column; gap: 12px; }
+  .pane-r { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+  /* State showcase */
+  .state-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .state-card { background: var(--md-surface-container); border: 1px solid var(--md-outline); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .btn-demo { height: 48px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: var(--md-primary); color: var(--md-on-primary); }
+  .btn-demo.pressed { transform: scale(0.98); opacity: 0.88; }
+  .btn-demo.focused { outline: 2px solid var(--md-secondary); outline-offset: 2px; }
+  .btn-demo.disabled { background: var(--md-surface-high); color: var(--md-on-surface-variant); opacity: 0.45; }
+  .btn-demo.error { background: var(--md-error); color: var(--md-on-error); }
+  .btn-demo.selected { background: var(--md-primary-container); color: var(--md-on-primary-container); border: 1px solid var(--md-secondary); }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div>
+    <h1>LiteStream — Stage 8 High-Fidelity Design</h1>
+    <div class="toolbar-sub">Material 3 Expressive Tokens · Light &amp; Dark · Compact / Medium / Expanded · All Component States</div>
+  </div>
+  <div class="controls">
+    <div class="seg" id="screenSeg">
+      <button data-v="home">Home</button>
+      <button data-v="library">Library</button>
+      <button data-v="detail">Detail</button>
+      <button data-v="player" class="active">Player</button>
+      <button data-v="search">Search</button>
+      <button data-v="settings">Settings</button>
+      <button data-v="states">States</button>
+    </div>
+    <div class="seg" id="sizeSeg">
+      <button data-v="compact" class="active">Compact</button>
+      <button data-v="medium">Medium</button>
+      <button data-v="expanded">Expanded</button>
+    </div>
+    <div class="seg" id="themeSeg">
+      <button data-v="light" class="active">Light</button>
+      <button data-v="dark">Dark</button>
+    </div>
+  </div>
+</div>
+
+<div class="canvas-wrap">
+  <div class="device compact" id="device"></div>
+</div>
+
+<script>
+const app = { screen: 'player', size: 'compact', theme: 'light' };
+
+function rail(active) {
+  if (app.size === 'compact') return '';
+  return `<aside class="rail">
+    <div class="rail-btn ${active==='home'?'active':''}">⌂<span>Home</span></div>
+    <div class="rail-btn ${active==='library'?'active':''}">▤<span>Library</span></div>
+    <div class="rail-btn ${active==='search'?'active':''}">⌕<span>Search</span></div>
+    <div class="rail-btn">⎙<span>Cast</span></div>
+    <div class="rail-btn ${active==='settings'?'active':''}">⚙<span>Settings</span></div>
+  </aside>`;
+}
+
+function dock(mode) {
+  if (app.size !== 'compact') return '';
+  if (mode === 'home' || mode === 'library') {
+    return `<div class="dock">
+      <div class="dock-pill" style="flex:1;padding:4px;gap:4px;">
+        <div style="flex:1;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;${mode==='home'?'background:var(--md-primary);color:var(--md-on-primary);':''}">Home</div>
+        <div style="flex:1;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;${mode==='library'?'background:var(--md-primary);color:var(--md-on-primary);':''}">Library</div>
+      </div>
+      <div class="dock-pill" style="width:58px;">⌕</div>
+    </div>`;
+  }
+  if (mode === 'detail') {
+    return `<div class="dock"><div class="dock-pill" style="width:58px;">←</div><div class="dock-pill" style="flex:1;justify-content:flex-start;">The Morning Show</div><div class="dock-pill" style="width:58px;">⋮</div></div>`;
+  }
+  if (mode === 'player') {
+    return `<div class="dock">
+      <div class="dock-pill cinema" style="width:58px;">←</div>
+      <div class="dock-pill cinema" style="flex:1;justify-content:space-evenly;padding:0 16px;">
+        <span class="transport-btn">↺10</span>
+        <span class="play-sq">❚❚</span>
+        <span class="transport-btn">10↻</span>
+      </div>
+    </div>`;
+  }
+  if (mode === 'search') {
+    return `<div class="dock"><div class="dock-pill" style="width:58px;">✕</div><div class="dock-pill" style="flex:1;justify-content:space-between;font-weight:500;"><span style="color:var(--md-on-surface-variant);">Search movies, shows…</span><span>✕</span></div></div>`;
+  }
+  if (mode === 'settings') {
+    return `<div class="dock"><div class="dock-pill" style="width:58px;">←</div><div class="dock-pill" style="flex:1;justify-content:flex-start;">Settings &amp; Sources</div></div>`;
+  }
+  return '';
+}
+
+function viewHome() {
+  const topRight = app.size === 'compact' ? `<div class="row"><span class="icon-pill">⎙</span><span class="icon-pill">LS</span></div>` : '';
+  return `<div class="content">
+    <div class="hero">
+      <div class="between"><span style="font-size:22px;font-weight:800;letter-spacing:-0.4px;">LiteStream</span>${topRight}</div>
+      <div class="col" style="gap:6px;">
+        <div style="font-size:28px;line-height:34px;font-weight:800;letter-spacing:-0.5px;">The Morning Show</div>
+        <div style="font-size:12.5px;font-weight:600;opacity:0.92;">★ 8.2 · 84% · Drama · 4K HDR</div>
+        <div style="font-size:14px;line-height:20px;opacity:0.88;">Behind the studio lights, power struggles and journalism collide.</div>
+        <div class="between" style="margin-top:4px;">
+          <div class="row"><span class="cta-hero">▶ Resume S1, E5</span><span class="squircle-48">✓</span></div>
+          <div class="row" style="gap:5px;"><span style="width:16px;height:6px;border-radius:99px;background:#fff;"></span><span style="width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,0.45);"></span><span style="width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,0.45);"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="chip-row">
+      <span class="chip selected">All</span><span class="chip">Originals</span><span class="chip">Movies</span><span class="chip">Drama</span><span class="chip">Sci-Fi</span><span class="chip">Thriller</span>
+    </div>
+    <div style="padding:8px 16px;font-size:18px;font-weight:700;">Continue Watching</div>
+    <div class="rail-scroll">
+      <div class="cw-card"><div class="cw-thumb"><div class="prog-track"><div class="prog-bar"></div></div></div><div style="margin-top:6px;font-size:15px;font-weight:600;">The Morning Show</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">S1, E5 · 18m left</div></div>
+      <div class="cw-card"><div class="cw-thumb b"><div class="prog-track"><div class="prog-bar" style="width:42%;"></div></div></div><div style="margin-top:6px;font-size:15px;font-weight:600;">Widow's Bay</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">S1, E2 · 29m left</div></div>
+      <div class="cw-card"><div class="cw-thumb c"><div class="prog-track"><div class="prog-bar" style="width:25%;"></div></div></div><div style="margin-top:6px;font-size:15px;font-weight:600;">Silo</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">S2, E1 · 44m left</div></div>
+    </div>
+    <div style="padding:14px 16px 8px;font-size:18px;font-weight:700;">All Movies</div>
+    <div class="rail-scroll">
+      <div class="poster-card"><div class="poster-thumb">Sugar</div><div style="margin-top:4px;font-size:12px;color:var(--md-on-surface-variant);">82% · Movies</div></div>
+      <div class="poster-card"><div class="poster-thumb b">Stick</div><div style="margin-top:4px;font-size:12px;color:var(--md-on-surface-variant);">91% · Originals</div></div>
+      <div class="poster-card"><div class="poster-thumb c">Finch</div><div style="margin-top:4px;font-size:12px;color:var(--md-on-surface-variant);">76% · Movies</div></div>
+    </div>
+    ${dock('home')}
+  </div>`;
+}
+
+function viewLibrary() {
+  const topRight = app.size === 'compact' ? `<div class="row"><span class="icon-pill surface">⎙</span><span class="icon-pill primary-cont">LS</span></div>` : '';
+  return `<div class="content pad col">
+    <div class="between"><span style="font-size:26px;font-weight:800;">Library</span>${topRight}</div>
+    <div class="seg-bar"><div class="active">Up Next</div><div>Watchlist</div><div>Downloads</div></div>
+    ${[['The Morning Show','S1, E5 · 18m left'],['Widow\'s Bay','S1, E2 · 29m left'],['Silo','S2, E1 · 44m left']].map(([t,s])=>`
+      <div class="row between" style="padding:6px 0;">
+        <div class="row"><div class="cw-thumb" style="width:108px;height:64px;border-radius:10px;flex-shrink:0;"></div><div><div style="font-size:15px;font-weight:600;">${t}</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">${s}</div></div></div>
+        <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--md-on-surface-variant);">⋮</div>
+      </div>`).join('')}
+    ${dock('library')}
+  </div>`;
+}
+
+function viewDetail() {
+  const left = `<div class="col">
+    <div class="hero" style="height:210px;border-radius:16px;overflow:hidden;">
+      <div></div>
+      <div><div style="font-size:24px;font-weight:800;">The Morning Show</div><div style="font-size:12.5px;opacity:0.9;">2026 · Drama · TV-MA · 4K HDR · ★ 8.2</div></div>
+    </div>
+    <div class="row">
+      <div class="row" style="flex:1;gap:2px;">
+        <div style="flex:1;height:48px;border-radius:24px 4px 4px 24px;background:var(--md-primary);color:var(--md-on-primary);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;">▶ Resume S1, E5</div>
+        <div style="width:48px;height:48px;border-radius:4px 24px 24px 4px;background:var(--md-primary);color:var(--md-on-primary);display:flex;align-items:center;justify-content:center;font-weight:700;">▾</div>
+      </div>
+      <div class="icon-pill primary-cont" style="border-radius:12px;">✓</div>
+      <div class="icon-pill surface" style="border-radius:12px;">↓</div>
+    </div>
+    <div style="font-size:14px;line-height:20px;color:var(--md-on-surface-variant);">An inside look at the lives of the people who help America wake up in the morning.</div>
+  </div>`;
+  const eps = `<div class="col"><div style="font-size:18px;font-weight:700;">Episodes (5)</div>${[1,2,5].map(n=>`
+    <div class="src-card" style="justify-content:space-between;">
+      <div class="row" style="flex:1;"><span class="icon-pill surface" style="width:32px;height:32px;font-size:12px;">${n}</span>
+        <div style="flex:1;"><div style="font-size:14px;font-weight:600;">S1, E${n} · Episode Title</div>
+          <div style="font-size:12px;color:var(--md-on-surface-variant);">54m · ${n<5?'Watched ✓':'68% watched'}</div>
+          <div style="height:3px;background:var(--md-surface-high);border-radius:99px;margin-top:4px;"><div style="height:3px;width:${n<5?100:68}%;background:var(--md-secondary);border-radius:99px;"></div></div>
+        </div>
+      </div>
+      <span style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--md-on-surface-variant);">⋮</span>
+    </div>`).join('')}</div>`;
+  return `<div class="content pad">${app.size==='compact'?`<div class="col">${left}${eps}</div>`:`<div class="two-pane"><div class="pane-l">${left}</div><div class="pane-r">${eps}</div></div>`}${dock('detail')}</div>`;
+}
+
+function viewPlayer() {
+  const frame = `<div class="player-frame" style="${app.size==='expanded'?'height:340px;border-radius:16px;':''}">
+    <div class="between"><span style="font-size:11px;background:rgba(0,0,0,0.5);padding:4px 8px;border-radius:99px;">Media3 PlayerSurface · 4K HDR10+</span><span style="font-size:11px;background:rgba(255,255,255,0.18);padding:6px 12px;border-radius:99px;font-weight:700;">Skip Intro ›</span></div>
+    <div><div class="between" style="font-size:12px;font-weight:600;"><span>36:40 / 54:10</span><span style="width:48px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.38);border-radius:99px;">⛶</span></div><div class="scrubber"><div class="scrubber-fill"></div></div></div>
+  </div>`;
+  const list = `<div class="col ${app.size!=='expanded'?'pad':''}">
+    <div><div style="font-size:18px;font-weight:700;">The Morning Show</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">S1, E5 · Stremio Add-on · 2160p · 1.0×</div></div>
+    <div class="player-action-strip">
+      <span class="player-action-pill">⎙ Cast</span>
+      <span class="player-action-pill">CC Audio &amp; CC</span>
+      <span class="player-action-pill">⚙ Settings</span>
+    </div>
+    <div class="seg-bar"><div class="active">Sources (6)</div><div>Episodes (5)</div></div>
+    <div class="src-card active"><span>▶</span><div><div style="font-size:14px;font-weight:600;">Direct CDN · 4K HDR10+</div><div style="font-size:12px;opacity:0.85;">2160p · WEB-DL · 5.4 GB · Atmos</div></div></div>
+    <div class="src-card"><span>▶</span><div><div style="font-size:14px;font-weight:600;">Hblinks HubCloud 10Gbps</div><div style="font-size:12px;color:var(--md-on-surface-variant);">1080p · BluRay · 2.5 GB · Dolby</div></div></div>
+    <div class="src-card"><span>▶</span><div><div style="font-size:14px;font-weight:600;">Jellyfin Home Server · Remux</div><div style="font-size:12px;color:var(--md-on-surface-variant);">2160p · HEVC · Local NAS</div></div></div>
+  </div>`;
+  return `<div class="content">${app.size==='expanded'?`<div class="two-pane pad"><div style="flex:0 0 62%;">${frame}</div><div class="pane-r">${list}</div></div>`:`${frame}${list}`}${dock('player')}</div>`;
+}
+
+function viewSearch() {
+  return `<div class="content pad col">
+    ${app.size!=='compact'?`<div class="grp-row" style="border-radius:999px;min-height:52px;"><span>⌕ Search movies, shows, sources…</span><span>✕</span></div>`:''}
+    <div style="font-size:18px;font-weight:700;">Recent &amp; Trending</div>
+    <div class="row" style="flex-wrap:wrap;"><span class="chip">Silo 4K</span><span class="chip">The Morning Show</span><span class="chip">Dolby Atmos</span></div>
+    <div class="src-card" style="justify-content:space-between;"><div class="row"><div class="cw-thumb" style="width:78px;height:46px;border-radius:8px;"></div><div><div style="font-size:15px;font-weight:600;">The Morning Show</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">2026 · Drama · 4K HDR</div></div></div><span>⋮</span></div>
+    <div class="src-card" style="justify-content:space-between;"><div class="row"><div class="cw-thumb c" style="width:78px;height:46px;border-radius:8px;"></div><div><div style="font-size:15px;font-weight:600;">Silo</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">2025 · Sci-Fi · 4K HDR</div></div></div><span>⋮</span></div>
+    ${dock('search')}
+  </div>`;
+}
+
+function viewSettings() {
+  const hub = `<div class="col">
+    <div class="row"><span class="icon-pill primary-cont">LS</span><div><div style="font-size:18px;font-weight:700;">Local Profile</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">LiteStream · Local-first</div></div></div>
+    <div class="grp-row" style="border-radius:999px;min-height:52px;"><span style="color:var(--md-on-surface-variant);">⌕ Search settings &amp; toggles</span><span>✕</span></div>
+    <div class="grp"><div class="grp-row"><div><div style="font-size:15px;font-weight:600;">Theme</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">System · Light · Dark</div></div><span class="chip selected">${app.theme==='dark'?'Dark':'Light'}</span></div></div>
+    <div class="sec-lbl">Sources &amp; Playback</div>
+    <div class="grp">
+      <div class="grp-row"><div class="row"><span class="badge-ico" style="background:#FEF3C7;color:#B45309;">⚡</span><div><div style="font-size:15px;font-weight:600;">Sources</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Stremio add-ons &amp; Jellyfin LAN</div></div></div><span>›</span></div>
+      <div class="grp-row"><div class="row"><span class="badge-ico" style="background:#DBEAFE;color:#1D4ED8;">▶</span><div><div style="font-size:15px;font-weight:600;">Video player</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Gestures, HW+ &amp; Auto-PiP</div></div></div><span>›</span></div>
+      <div class="grp-row"><div class="row"><span class="badge-ico" style="background:#D1FAE5;color:#047857;">CC</span><div><div style="font-size:15px;font-weight:600;">Subtitles &amp; intros</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Language, size, delay &amp; auto-skip</div></div></div><span>›</span></div>
+    </div>
+    <div class="sec-lbl">Sync &amp; System</div>
+    <div class="grp">
+      <div class="grp-row"><div class="row"><span class="badge-ico" style="background:#E2E8F0;color:#475569;">🛡</span><div><div style="font-size:15px;font-weight:600;">Privacy &amp; security</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Incognito &amp; live OS permissions</div></div></div><span>›</span></div>
+    </div>
+  </div>`;
+  const sub = `<div class="col">
+    <div style="font-size:24px;font-weight:800;">Privacy &amp; security</div>
+    <div class="grp">
+      <div class="grp-row"><div><div style="font-size:15px;font-weight:600;">Incognito mode</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Pause watch history &amp; trackers</div></div><div class="m3-switch off"></div></div>
+      <div class="grp-row"><div><div style="font-size:15px;font-weight:600;">Hide in Recents</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Blur app preview in switcher</div></div><div class="m3-switch"></div></div>
+    </div>
+    <div class="sec-lbl">Live Android Permissions</div>
+    <div class="grp"><div class="grp-row"><div><div style="font-size:15px;font-weight:600;">Notifications</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">POST_NOTIFICATIONS (API 33+)</div></div><span class="chip">Allowed ›</span></div></div>
+  </div>`;
+  return `<div class="content settings-bg pad">${app.size==='compact'?hub:`<div class="two-pane"><div class="pane-l">${hub}</div><div class="pane-r">${sub}</div></div>`}${dock('settings')}</div>`;
+}
+
+function viewStates() {
+  return `<div class="content pad col">
+    <div style="font-size:22px;font-weight:800;">Component States Showcase (7 Required States)</div>
+    <div class="state-grid">
+      <div class="state-card"><strong>Default</strong><div class="btn-demo">Resume S1, E5</div></div>
+      <div class="state-card"><strong>Pressed</strong><div class="btn-demo pressed">Resume S1, E5</div></div>
+      <div class="state-card"><strong>Focused</strong><div class="btn-demo focused">Resume S1, E5</div></div>
+      <div class="state-card"><strong>Disabled</strong><div class="btn-demo disabled">Offline Stream</div></div>
+      <div class="state-card"><strong>Error</strong><div class="btn-demo error">Retry Source</div></div>
+      <div class="state-card"><strong>Loading</strong><div class="btn-demo" style="background:var(--md-surface-high);color:var(--md-on-surface);">◌ Buffering…</div></div>
+      <div class="state-card"><strong>Selected</strong><div class="btn-demo selected">✓ 4K HDR10+</div></div>
+    </div>
+  </div>`;
+}
+
+function render() {
+  document.documentElement.setAttribute('data-theme', app.theme);
+  const el = document.getElementById('device');
+  el.className = 'device ' + app.size;
+  const views = { home: viewHome, library: viewLibrary, detail: viewDetail, player: viewPlayer, search: viewSearch, settings: viewSettings, states: viewStates };
+  el.innerHTML = `<div class="shell">${rail(app.screen)}${views[app.screen]()}</div>`;
+}
+
+function wire(id, key) {
+  document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    app[key] = b.dataset.v;
+    document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('active', x === b));
+    render();
+  });
+}
+wire('screenSeg', 'screen');
+wire('sizeSeg', 'size');
+wire('themeSeg', 'theme');
+render();
+</script>
+</body>
+</html>

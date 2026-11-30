@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LiteStream — Stage 9 Interactive Prototype</title>
+<style>
+  :root, [data-theme="light"] {
+    --md-primary: #14171F;
+    --md-on-primary: #FFFFFF;
+    --md-primary-container: #DDE5FF;
+    --md-on-primary-container: #152B69;
+    --md-secondary: #3154D1;
+    --md-on-secondary: #FFFFFF;
+    --md-error: #B3261E;
+    --md-on-error: #FFFFFF;
+    --md-surface: #F3F0EB;
+    --md-surface-container: #FFFFFF;
+    --md-surface-high: #EAE6DF;
+    --md-surface-highest: #DFDAD1;
+    --md-on-surface: #14161C;
+    --md-on-surface-variant: #5A6070;
+    --md-outline: rgba(18, 20, 26, 0.13);
+    --ls-settings-canvas: #F3F0EB;
+    --ls-dock-bg: rgba(255, 255, 255, 0.97);
+    --ls-cinema-dock-bg: rgba(22, 25, 34, 0.95);
+    --ls-scrubber: #FF3B5C;
+    --ls-page-bg: #E4DFD6;
+  }
+  [data-theme="dark"] {
+    --md-primary: #F2F4FA;
+    --md-on-primary: #0E1015;
+    --md-primary-container: #24335E;
+    --md-on-primary-container: #D8E2FF;
+    --md-secondary: #8AA8FF;
+    --md-on-secondary: #0E1015;
+    --md-error: #F2B8B5;
+    --md-on-error: #601410;
+    --md-surface: #0E1015;
+    --md-surface-container: #171A22;
+    --md-surface-high: #1F232E;
+    --md-surface-highest: #292E3C;
+    --md-on-surface: #F2F4FA;
+    --md-on-surface-variant: #9AA2B4;
+    --md-outline: rgba(255, 255, 255, 0.14);
+    --ls-settings-canvas: #0A0C10;
+    --ls-dock-bg: rgba(28, 32, 42, 0.95);
+    --ls-cinema-dock-bg: rgba(18, 21, 29, 0.96);
+    --ls-scrubber: #FF3B5C;
+    --ls-page-bg: #07080B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    background: var(--ls-page-bg);
+    color: var(--md-on-surface);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .proto-bar {
+    width: 100%; max-width: 820px;
+    background: var(--md-surface-container); border: 1px solid var(--md-outline);
+    border-radius: 16px; padding: 10px 14px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    font-size: 12px;
+  }
+  .proto-bar button {
+    border: 1px solid var(--md-outline); background: var(--md-surface-high); color: var(--md-on-surface);
+    padding: 6px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .proto-bar button.active { background: var(--md-primary); color: var(--md-on-primary); border-color: transparent; }
+
+  .phone {
+    width: 412px; height: 820px;
+    background: var(--md-surface);
+    border: 2px solid var(--md-outline);
+    border-radius: 32px;
+    overflow: hidden;
+    position: relative;
+    display: flex; flex-direction: column;
+    box-shadow: 0 22px 48px rgba(0,0,0,0.22);
+    transition: width 0.25s, height 0.25s;
+  }
+  .phone.landscape { width: 820px; height: 412px; }
+  .viewport {
+    flex: 1; overflow-y: auto; position: relative; padding-bottom: 94px;
+    scrollbar-width: none;
+  }
+  .viewport::-webkit-scrollbar { display: none; }
+  .phone.landscape .viewport { padding-bottom: 0; overflow: hidden; }
+
+  button { font-family: inherit; }
+  .clickable { cursor: pointer; user-select: none; transition: transform 0.12s, opacity 0.12s; }
+  .clickable:active { transform: scale(0.97); opacity: 0.88; }
+
+  .pad { padding: 16px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+
+  /* Hero */
+  .hero {
+    height: 364px; position: relative; padding: 14px 16px;
+    display: flex; flex-direction: column; justify-content: space-between; color: #fff;
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,0.44) 0%, transparent 34%, rgba(0,0,0,0.52) 68%, var(--md-surface) 100%);
+  }
+  .hero > * { position: relative; z-index: 1; }
+  .btn-48 {
+    width: 48px; height: 48px; border-radius: 999px; border: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.4); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .btn-48.surface { background: var(--md-surface-container); color: var(--md-on-surface); border: 1px solid var(--md-outline); }
+  .btn-48.pcont { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+  .btn-48.ghost { background: transparent; color: var(--md-on-surface-variant); }
+  .cta-hero {
+    height: 48px; padding: 0 20px; border-radius: 999px; border: none;
+    background: #fff; color: #14171F; font-size: 14px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .sq-48 {
+    width: 48px; height: 48px; border-radius: 14px; border: none;
+    background: rgba(0,0,0,0.45); color: #fff; font-size: 18px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .sq-48.saved { background: var(--md-secondary); }
+
+  /* Chips & Rails */
+  .chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 8px; scrollbar-width: none; }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip {
+    min-height: 38px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    background: var(--md-surface-container); color: var(--md-on-surface-variant);
+    border: 1px solid var(--md-outline); display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer;
+  }
+  .chip.active { background: var(--md-primary); color: var(--md-on-primary); border-radius: 999px; border-color: transparent; }
+
+  .rail { display: flex; gap: 12px; overflow-x: auto; padding: 0 16px; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .cw-card { width: 204px; flex-shrink: 0; }
+  .thumb { border-radius: 12px; position: relative; overflow: hidden; }
+  .thumb-cw { height: 118px; }
+  .thumb-poster { height: 184px; padding: 10px; display: flex; align-items: flex-end; color: #fff; font-weight: 700; font-size: 14px; line-height: 19px; }
+  .more-abs {
+    position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border-radius: 999px;
+    border: none; background: rgba(0,0,0,0.42); color: #fff; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .prog-t { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 3px; border-radius: 99px; background: rgba(255,255,255,0.35); }
+  .prog-b { height: 3px; border-radius: 99px; background: #fff; }
+
+  /* Segmented bar */
+  .seg-bar { display: flex; gap: 3px; }
+  .seg-bar button {
+    flex: 1; height: 44px; border: none; background: var(--md-surface-high); color: var(--md-on-surface-variant);
+    font-size: 13px; font-weight: 700; cursor: pointer; border-radius: 8px;
+  }
+  .seg-bar button:first-child { border-radius: 22px 6px 6px 22px; }
+  .seg-bar button:last-child { border-radius: 6px 22px 22px 6px; }
+  .seg-bar button.active { background: var(--md-primary); color: var(--md-on-primary); border-radius: 999px; }
+
+  /* Player */
+  .player-box {
+    width: 100%; height: 232px; background: #0C1018; color: #fff; position: relative;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 12px 14px;
+  }
+  .phone.landscape .player-box { height: 100%; }
+  .action-strip { display: flex; gap: 8px; }
+  .action-pill {
+    flex: 1; height: 48px; border-radius: 999px; background: var(--md-surface-high);
+    color: var(--md-on-surface); border: 1px solid var(--md-outline);
+    font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer;
+  }
+  .card-row {
+    background: var(--md-surface-container); border-radius: 12px; padding: 12px 14px;
+    border: 1px solid var(--md-outline); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+  }
+  .card-row.active { background: var(--md-primary-container); color: var(--md-on-primary-container); border-color: var(--md-secondary); }
+  input[type=range].scrubber { width: 100%; accent-color: var(--ls-scrubber); cursor: pointer; height: 24px; }
+
+  /* Settings */
+  .settings-wrap { background: var(--ls-settings-canvas); min-height: 100%; }
+  .sec-lbl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px; color: var(--md-secondary); padding: 14px 4px 6px; text-transform: uppercase; }
+  .grp { display: flex; flex-direction: column; gap: 2px; }
+  .grp-row {
+    background: var(--md-surface-container); padding: 14px 16px; min-height: 60px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 4px; cursor: pointer;
+  }
+  .grp-row:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+  .grp-row:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+  .sw { width: 50px; height: 30px; border-radius: 999px; background: var(--md-surface-highest); position: relative; transition: background 0.18s; flex-shrink: 0; }
+  .sw::after { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 999px; background: var(--md-on-surface-variant); top: 5px; left: 5px; transition: transform 0.18s, background 0.18s; }
+  .sw.on { background: var(--md-secondary); }
+  .sw.on::after { transform: translateX(20px); background: #fff; }
+
+  /* Persistent Morphing Bottom Bar */
+  .dock {
+    position: absolute; bottom: 14px; left: 16px; right: 16px; height: 58px;
+    display: flex; gap: 10px; align-items: center; justify-content: center; z-index: 10;
+    transition: transform 0.2s, opacity 0.2s;
+  }
+  .dock.hidden { transform: translateY(96px); opacity: 0; pointer-events: none; }
+  .dock-cap {
+    height: 58px; border-radius: 999px; background: var(--ls-dock-bg); color: var(--md-on-surface);
+    border: 1px solid var(--md-outline); box-shadow: 0 8px 22px rgba(0,0,0,0.16);
+    display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700;
+  }
+  .dock-cap.cinema { background: var(--ls-cinema-dock-bg); color: #fff; border-color: rgba(255,255,255,0.14); }
+  .play-sq { width: 64px; height: 42px; border-radius: 14px; border: none; background: #7B93F5; color: #0E1325; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .tr-btn { width: 48px; height: 48px; border-radius: 999px; border: none; background: transparent; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .search-input {
+    border: none; outline: none; background: transparent; color: var(--md-on-surface);
+    font-size: 14px; font-weight: 500; flex: 1; min-width: 0;
+  }
+
+  /* Overlays */
+  .scrim {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.42); z-index: 30;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .sheet {
+    width: 100%; background: var(--md-surface-container); border-radius: 24px 24px 0 0;
+    padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 8px;
+    max-height: 75%; overflow-y: auto;
+  }
+  .ctx-scrim { position: absolute; inset: 0; background: rgba(0,0,0,0.18); z-index: 35; display: flex; align-items: center; justify-content: center; }
+  .ctx-card {
+    width: 240px; background: var(--md-surface-container); border: 1px solid var(--md-outline);
+    border-radius: 22px; padding: 8px; box-shadow: 0 16px 36px rgba(0,0,0,0.28);
+  }
+  .ctx-row {
+    width: 100%; min-height: 48px; border: none; background: transparent; color: var(--md-on-surface);
+    border-radius: 12px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 14px; font-weight: 500; cursor: pointer; text-align: left;
+  }
+  .ctx-row:hover { background: var(--md-surface-high); }
+  .drawer {
+    position: absolute; top: 12px; right: 10px; bottom: 86px; width: 226px;
+    background: #14161D; color: #fff; border-radius: 20px; border: 1px solid rgba(255,255,255,0.12);
+    padding: 10px 8px; overflow-y: auto; z-index: 32; display: flex; flex-direction: column; gap: 2px;
+  }
+  .phone.landscape .drawer { bottom: 12px; }
+  .drawer button {
+    width: 100%; min-height: 44px; border: none; background: transparent; color: #fff;
+    padding: 0 12px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; cursor: pointer;
+  }
+  .drawer button:hover { background: rgba(255,255,255,0.1); }
+  .snackbar {
+    position: absolute; left: 16px; right: 16px; bottom: 82px; z-index: 40;
+    background: #1F232E; color: #fff; border-radius: 14px; padding: 12px 14px;
+    font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .phone.landscape .snackbar { bottom: 16px; }
+  .empty-card {
+    border: 1px dashed var(--md-outline); background: var(--md-surface-container);
+    border-radius: 18px; padding: 24px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <div><strong>LiteStream Stage 9 Interactive Prototype</strong> · Walk through Flows 1–8 end to end</div>
+  <div class="row" style="gap:6px;">
+    <button id="btnTheme">Toggle Theme</button>
+    <button id="btnSimErr">Simulate Stream Error</button>
+    <button id="btnSimEmpty">Toggle 0-Sources Mode</button>
+    <button id="btnReset">Reset State</button>
+  </div>
+</div>
+
+<div class="phone" id="phone">
+  <div class="viewport" id="viewport"></div>
+  <div class="dock" id="dock"></div>
+  <div id="overlayRoot"></div>
+  <div id="snackRoot"></div>
+</div>
+
+<script>
+const PALETTES = {
+  'morning-show': 'linear-gradient(155deg,#283A52,#141C2B,#0A0D14)',
+  'widows-bay': 'linear-gradient(155deg,#1E2D3B,#101923,#090C11)',
+  'stick': 'linear-gradient(155deg,#3E6A52,#1F3829,#122118)',
+  'silo': 'linear-gradient(155deg,#423E37,#23201B,#12100E)',
+  'sugar': 'linear-gradient(155deg,#4A2C4A,#23152A,#100A14)',
+  'finch': 'linear-gradient(155deg,#6B482B,#362214,#180F09)'
+};
+
+const SOURCES = [
+  { id:'s1', name:'Hblinks HubCloud 10Gbps · BluRay', provider:'HDHub4U', quality:'1080p', codec:'BluRay · Direct', size:'2.5 GB', audio:'Dolby' },
+  { id:'s2', name:'HubCloud [Pixeldrain] DD5.1', provider:'HDHub4U', quality:'1080p', codec:'BluRay · Direct', size:'3.5 GB', audio:'Dolby' },
+  { id:'s3', name:'Direct CDN · 4K HDR10+', provider:'Stremio Add-on', quality:'2160p', codec:'WEB-DL · Direct', size:'5.4 GB', audio:'Atmos' },
+  { id:'s4', name:'Jellyfin Home Server · Remux', provider:'Local NAS', quality:'2160p', codec:'HEVC · Local', size:'4.1 GB', audio:'TrueHD' }
+];
+
+const CAST_DEVICES = [
+  { id:'oled', name:'Living Room OLED TV', sub:'Google TV · 4K HDR' },
+  { id:'tablet', name:'Pixel Tablet', sub:'Hub Mode' },
+  { id:'nest', name:'Bedroom Nest Hub', sub:'Display' }
+];
+
+const INITIAL_ITEMS = [
+  { id:'morning-show', title:'The Morning Show', category:'Drama', year:2026, rating:'8.2', rt:'84%', quality:'4K HDR', maturity:'TV-MA', tagline:'Behind the studio lights, power struggles and journalism collide.', synopsis:'An inside look at the lives of the people who help America wake up in the morning.', resume:'Resume S1, E5', progress:0.68, timeLeft:'S1, E5 · 18m left', size:'4.8 GB', inWatchlist:true, isDownloaded:true, eps:[{n:1,c:'S1, E1',t:'In the Dark Night',d:'58m',p:1},{n:2,c:'S1, E2',t:'A Seat at the Table',d:'54m',p:1},{n:5,c:'S1, E5',t:'No One\'s Gonna Harm You',d:'54m',p:0.68}] },
+  { id:'widows-bay', title:'Widow\'s Bay', category:'Thriller', year:2026, rating:'8.0', rt:'89%', quality:'4K HDR', maturity:'TV-14', tagline:'A storm-cut coastal town hides a decades-old secret.', synopsis:'When the ferry stops running, the mayor and a journalist uncover why the lighthouse was darkened.', resume:'Resume S1, E2', progress:0.42, timeLeft:'S1, E2 · 29m left', size:'3.4 GB', inWatchlist:true, isDownloaded:false, eps:[{n:1,c:'S1, E1',t:'Low Tide',d:'49m',p:1},{n:2,c:'S1, E2',t:'Fog Signal',d:'51m',p:0.42}] },
+  { id:'silo', title:'Silo', category:'Sci-Fi', year:2025, rating:'8.3', rt:'92%', quality:'4K HDR', maturity:'TV-MA', tagline:'The truth lies outside the airlock.', synopsis:'In a ruined future, thousands live in a giant silo deep underground.', resume:'Resume S2, E1', progress:0.25, timeLeft:'S2, E1 · 44m left', size:'5.1 GB', inWatchlist:true, isDownloaded:true, eps:[{n:1,c:'S2, E1',t:'The Engineer',d:'58m',p:0.25},{n:2,c:'S2, E2',t:'Order',d:'55m',p:0}] },
+  { id:'stick', title:'Stick', category:'Originals', year:2026, rating:'7.9', rt:'91%', quality:'4K HDR', maturity:'TV-MA', tagline:'One last shot on the back nine.', synopsis:'A washed-up pro golfer bets everything on coaching a 17-year-old phenom.', resume:'Play S1, E1', progress:0.14, timeLeft:'S1, E1 · New Episode', size:'2.9 GB', inWatchlist:false, isDownloaded:false, eps:[{n:1,c:'S1, E1',t:'Opening Tee',d:'44m',p:0.14}] },
+  { id:'sugar', title:'Sugar', category:'Movies', year:2025, rating:'7.7', rt:'82%', quality:'4K HDR', maturity:'TV-MA', tagline:'A private detective with a code in neon Los Angeles.', synopsis:'John Sugar investigates a high-profile missing person case.', resume:'Play Movie', progress:0, timeLeft:'1h 48m', size:'3.8 GB', inWatchlist:false, isDownloaded:false, eps:[{n:1,c:'Movie',t:'Sugar (Feature)',d:'108m',p:0}] },
+  { id:'finch', title:'Finch', category:'Movies', year:2024, rating:'7.4', rt:'76%', quality:'4K HDR', maturity:'PG-13', tagline:'A journey across a scorched continent.', synopsis:'A robotics engineer builds an android to care for his dog.', resume:'Play Movie', progress:0, timeLeft:'1h 55m', size:'4.2 GB', inWatchlist:false, isDownloaded:false, eps:[{n:1,c:'Movie',t:'Finch (Feature)',d:'115m',p:0}] }
+];
+
+let S;
+function resetState() {
+  S = {
+    stack: [{ type:'home' }],
+    theme: 'light',
+    heroIdx: 0,
+    chip: 'All',
+    libSeg: 'Up Next',
+    searchQ: '',
+    recent: ['Silo 4K', 'The Morning Show', 'Dolby Atmos'],
+    settingsQ: '',
+    zeroSources: false,
+    items: JSON.parse(JSON.stringify(INITIAL_ITEMS)),
+    detailMenuOpen: false,
+    ctx: null, // { itemId, epIdx, sub: null|'download'|'cast' }
+    castOpen: false,
+    connectedCast: null,
+    player: {
+      playing: true, sec: 2200, total: 3250, srcIdx: 2, tab: 0,
+      audio: 'English · Dolby Atmos', sub: 'English (CC)',
+      speed: '1.0×', aspect: 'Fit', sleep: 'Off',
+      landscape: false, locked: false, controlsVisible: true,
+      audioOpen: false, moreOpen: false, error: false
+    },
+    settings: {
+      stremio: true, jellyfin: true, hwDecode: true, autoPip: true,
+      doh: 'Cloudflare', incognito: false, notifPerm: 'Allowed', torrUrl: 'http://127.0.0.1:8090'
+    },
+    snack: null
+  };
+}
+resetState();
+
+let snackTimer = null;
+function toast(msg, undoFn = null) {
+  S.snack = { msg, undoFn };
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => { S.snack = null; renderSnack(); }, 3200);
+  renderSnack();
+}
+
+setInterval(() => {
+  const r = curRoute();
+  if (r.type === 'player' && S.player.playing && !S.player.error) {
+    S.player.sec = Math.min(S.player.total, S.player.sec + 1);
+    const tc = document.getElementById('timecode');
+    const sc = document.getElementById('scrubber');
+    if (tc) tc.textContent = `${fmt(S.player.sec)} / ${fmt(S.player.total)}`;
+    if (sc) sc.value = S.player.sec;
+  }
+}, 1000);
+
+function fmt(s) { return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+function curRoute() { return S.stack[S.stack.length - 1]; }
+function itemById(id) { return S.items.find(i => i.id === id) || S.items[0]; }
+
+function push(route) {
+  S.ctx = null; S.detailMenuOpen = false;
+  if (route.type === 'home' || route.type === 'library') {
+    S.stack = [route];
+    S.player.landscape = false; S.player.locked = false;
+  } else if (route.type === 'player' && curRoute().type === 'player') {
+    // UX-11 fix: replace top Player route in place on episode switch!
+    S.stack[S.stack.length - 1] = route;
+  } else {
+    S.stack.push(route);
+  }
+  render();
+}
+
+function popBack() {
+  if (S.ctx) { S.ctx = null; render(); return; }
+  if (S.castOpen) { S.castOpen = false; render(); return; }
+  if (S.player.audioOpen || S.player.moreOpen) { S.player.audioOpen = false; S.player.moreOpen = false; render(); return; }
+  if (S.player.locked) { toast('Tap "Unlock controls" first'); return; }
+  if (S.player.landscape) { S.player.landscape = false; render(); return; }
+  if (S.stack.length > 1) { S.stack.pop(); render(); }
+}
+
+function openPlayer(itemId, epIdx = 0, opts = {}) {
+  if (opts.startZero) S.player.sec = 0;
+  if (opts.srcIdx !== undefined) S.player.srcIdx = opts.srcIdx;
+  S.player.playing = true; S.player.error = false; S.player.landscape = false; S.player.locked = false;
+  push({ type: 'player', itemId, epIdx });
+}
+
+function toggleWatchlist(id) {
+  const it = itemById(id);
+  it.inWatchlist = !it.inWatchlist;
+  toast(it.inWatchlist ? `Saved "${it.title}" to Watchlist` : `Removed "${it.title}" from Watchlist`);
+  render();
+}
+
+function renderViewport() {
+  const r = curRoute();
+  const vp = document.getElementById('viewport');
+  const phone = document.getElementById('phone');
+  phone.classList.toggle('landscape', r.type === 'player' && S.player.landscape);
+
+  if (r.type === 'home') {
+    const heroPool = [itemById('morning-show'), itemById('silo'), itemById('sugar')];
+    const hero = heroPool[S.heroIdx];
+    const chips = ['All', 'Originals', 'Movies', 'Drama', 'Sci-Fi', 'Thriller'];
+    const filtered = S.chip === 'All' ? S.items : S.items.filter(i => i.category === S.chip);
+    const cw = filtered.filter(i => i.progress > 0);
+    vp.innerHTML = `
+      ${S.zeroSources ? `<div class="pad"><div class="empty-card"><strong>No Streaming Sources Configured</strong><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Add Stremio add-ons or a Jellyfin server to stream.</div><button class="chip active" onclick="push({type:'settingsSub',page:'Sources'})">Configure Sources</button></div></div>` : ''}
+      <div class="hero" style="background:${PALETTES[hero.id]};">
+        <div class="between">
+          <span style="font-size:22px;font-weight:800;letter-spacing:-0.4px;">LiteStream</span>
+          <div class="row" style="gap:8px;">
+            <button class="btn-48 clickable" onclick="S.castOpen=true;render()" title="Cast">⎙</button>
+            <button class="btn-48 clickable" onclick="push({type:'settingsHub'})" title="Settings">LS</button>
+          </div>
+        </div>
+        <div class="col" style="gap:6px;">
+          <div style="font-size:28px;line-height:34px;font-weight:800;">${hero.title}</div>
+          <div style="font-size:12.5px;font-weight:600;opacity:0.92;">★ ${hero.rating} · 🍅 ${hero.rt} · ${hero.category} · ${hero.quality}</div>
+          <div style="font-size:14px;line-height:20px;opacity:0.88;">${hero.tagline}</div>
+          <div class="between" style="margin-top:4px;">
+            <div class="row" style="gap:8px;">
+              <button class="cta-hero clickable" onclick="openPlayer('${hero.id}',0)">▶ ${hero.resume}</button>
+              <button class="sq-48 clickable ${hero.inWatchlist?'saved':''}" onclick="toggleWatchlist('${hero.id}')">${hero.inWatchlist?'✓':'+'}</button>
+            </div>
+            <div class="row" style="gap:6px;">
+              ${heroPool.map((_,i)=>`<button onclick="S.heroIdx=${i};render()" style="width:${i===S.heroIdx?20:10}px;height:10px;border-radius:99px;border:none;cursor:pointer;background:${i===S.heroIdx?'#fff':'rgba(255,255,255,0.45)'};"></button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chip-row">${chips.map(c=>`<button class="chip ${c===S.chip?'active':''}" onclick="S.chip='${c}';render()">${c}</button>`).join('')}</div>
+      ${filtered.length === 0 ? `<div class="pad"><div class="empty-card"><strong>No titles in "${S.chip}"</strong><button class="chip active" onclick="S.chip='All';render()">Reset to All</button></div></div>` : `
+        <div style="padding:8px 16px;font-size:18px;font-weight:700;">Continue Watching</div>
+        <div class="rail">${(cw.length?cw:filtered).map(m=>`
+          <div class="cw-card clickable" onclick="push({type:'detail',itemId:'${m.id}'})">
+            <div class="thumb thumb-cw" style="background:${PALETTES[m.id]};">
+              <button class="more-abs" onclick="event.stopPropagation();S.ctx={itemId:'${m.id}',epIdx:null,sub:null};render()">⋮</button>
+              <div class="prog-t"><div class="prog-b" style="width:${Math.max(8,m.progress*100)}%;"></div></div>
+            </div>
+            <div style="margin-top:6px;font-size:15px;font-weight:600;">${m.title}</div>
+            <div style="font-size:12.5px;color:var(--md-on-surface-variant);">${m.timeLeft}</div>
+          </div>`).join('')}</div>
+        <div style="padding:14px 16px 8px;font-size:18px;font-weight:700;">All Titles</div>
+        <div class="rail">${filtered.map(m=>`
+          <div style="width:126px;flex-shrink:0;" class="clickable" onclick="push({type:'detail',itemId:'${m.id}'})">
+            <div class="thumb thumb-poster" style="background:${PALETTES[m.id]};">
+              <button class="more-abs" onclick="event.stopPropagation();S.ctx={itemId:'${m.id}',epIdx:null,sub:null};render()">⋮</button>
+              <span>${m.title}</span>
+            </div>
+            <div style="margin-top:4px;font-size:12px;color:var(--md-on-surface-variant);">🍅 ${m.rt} · ${m.category}</div>
+          </div>`).join('')}</div>
+      `}
+    `;
+    return;
+  }
+
+  if (r.type === 'library') {
+    const segs = ['Up Next', 'Watchlist', 'Downloads'];
+    const list = S.items.filter(m => S.libSeg === 'Up Next' ? m.progress > 0 : S.libSeg === 'Watchlist' ? m.inWatchlist : m.isDownloaded);
+    vp.innerHTML = `<div class="pad col">
+      <div class="between">
+        <span style="font-size:26px;font-weight:800;">Library</span>
+        <div class="row" style="gap:8px;">
+          <button class="btn-48 surface clickable" onclick="S.castOpen=true;render()">⎙</button>
+          <button class="btn-48 pcont clickable" onclick="push({type:'settingsHub'})">LS</button>
+        </div>
+      </div>
+      <div class="seg-bar">${segs.map(s=>`<button class="${s===S.libSeg?'active':''}" onclick="S.libSeg='${s}';render()">${s}</button>`).join('')}</div>
+      ${list.length === 0 ? `<div class="empty-card"><strong>Nothing in ${S.libSeg} yet</strong><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Titles you watch or save appear here.</div><button class="chip active" onclick="push({type:'home'})">Browse Home</button></div>` :
+        list.map(m=>`<div class="card-row clickable" onclick="push({type:'detail',itemId:'${m.id}'})">
+          <div class="row"><div class="thumb" style="width:96px;height:56px;background:${PALETTES[m.id]};flex-shrink:0;"></div>
+          <div><div style="font-size:15px;font-weight:600;">${m.title}</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">${S.libSeg==='Downloads'?m.size+' · '+m.quality:m.timeLeft}</div></div></div>
+          <button class="btn-48 ghost" onclick="event.stopPropagation();S.ctx={itemId:'${m.id}',epIdx:null,sub:null};render()">⋮</button>
+        </div>`).join('')}
+    </div>`;
+    return;
+  }
+
+  if (r.type === 'detail') {
+    const m = itemById(r.itemId);
+    vp.innerHTML = `
+      <div class="hero" style="height:230px;background:${PALETTES[m.id]};">
+        <div></div>
+        <div><div style="font-size:26px;font-weight:800;">${m.title}</div><div style="font-size:12.5px;opacity:0.9;">${m.year} · ${m.category} · ${m.maturity} · ${m.quality} · ★ ${m.rating}</div></div>
+      </div>
+      <div class="pad col">
+        <div class="row" style="position:relative;">
+          <div class="row" style="flex:1;gap:2px;">
+            <button class="clickable" onclick="openPlayer('${m.id}',0)" style="flex:1;height:48px;border:none;border-radius:24px 4px 4px 24px;background:var(--md-primary);color:var(--md-on-primary);font-size:13.5px;font-weight:700;cursor:pointer;">▶ ${m.resume}</button>
+            <button class="clickable" onclick="S.detailMenuOpen=!S.detailMenuOpen;render()" style="width:48px;height:48px;border:none;border-radius:4px 24px 24px 4px;background:var(--md-primary);color:var(--md-on-primary);font-weight:700;cursor:pointer;">▾</button>
+          </div>
+          <button class="btn-48 ${m.inWatchlist?'pcont':'surface'}" style="border-radius:12px;" onclick="toggleWatchlist('${m.id}')">${m.inWatchlist?'✓':'+'}</button>
+          <button class="btn-48 surface" style="border-radius:12px;" onclick="itemById('${m.id}').isDownloaded=true;toast('Queued 4K HDR download');render()">↓</button>
+          ${S.detailMenuOpen ? `<div class="ctx-card" style="position:absolute;top:54px;right:96px;z-index:20;">
+            <button class="ctx-row" onclick="openPlayer('${m.id}',0,{startZero:true})">Play from beginning (00:00)</button>
+            <button class="ctx-row" onclick="openPlayer('${m.id}',0,{srcIdx:2})">Play 4K HDR Direct CDN</button>
+            <button class="ctx-row" onclick="itemById('${m.id}').isDownloaded=true;S.detailMenuOpen=false;toast('Queued Season (${m.size})');render()">Download Season (${m.size})</button>
+          </div>` : ''}
+        </div>
+        <div style="font-size:14px;line-height:20px;color:var(--md-on-surface-variant);">${m.synopsis}</div>
+        <div style="font-size:18px;font-weight:700;">Episodes (${m.eps.length})</div>
+        ${m.eps.map((e,idx)=>`<div class="card-row clickable" onclick="openPlayer('${m.id}',${idx})">
+          <div class="row" style="flex:1;">
+            <span class="btn-48 surface" style="width:32px;height:32px;font-size:12px;">${e.n}</span>
+            <div style="flex:1;">
+              <div style="font-size:14px;font-weight:600;">${e.c} · ${e.t}</div>
+              <div style="font-size:12px;color:var(--md-on-surface-variant);">${e.d} · ${e.p>=1?'Watched ✓':e.p>0?Math.round(e.p*100)+'% watched':'Unwatched'}</div>
+              <div style="height:3px;background:var(--md-surface-high);border-radius:99px;margin-top:4px;"><div style="height:3px;width:${e.p*100}%;background:var(--md-secondary);border-radius:99px;"></div></div>
+            </div>
+          </div>
+          <button class="btn-48 ghost" onclick="event.stopPropagation();S.ctx={itemId:'${m.id}',epIdx:${idx},sub:null};render()">⋮</button>
+        </div>`).join('')}
+      </div>`;
+    return;
+  }
+
+  if (r.type === 'player') {
+    const m = itemById(r.itemId);
+    const ep = m.eps[r.epIdx] || m.eps[0];
+    const src = SOURCES[S.player.srcIdx];
+    const land = S.player.landscape;
+    const videoArea = `<div class="player-box" style="background:${PALETTES[m.id]};" onclick="${land && !S.player.locked ? 'S.player.controlsVisible=!S.player.controlsVisible;render()' : ''}">
+      ${land && !S.player.locked && S.player.controlsVisible ? `
+        <div class="between" onclick="event.stopPropagation()">
+          <div class="row"><button class="btn-48" onclick="S.player.landscape=false;render()">⌄</button><div><div style="font-weight:700;font-size:14px;">${m.title} · ${ep.c}</div><div style="font-size:11.5px;opacity:0.85;">${src.provider} · ${src.quality} · ${S.player.speed}</div></div></div>
+          <div class="row"><button class="btn-48" onclick="S.castOpen=true;render()">⎙</button><button class="btn-48" onclick="S.player.audioOpen=true;render()">CC</button><button class="btn-48" onclick="S.player.moreOpen=true;render()">⚙</button></div>
+        </div>
+        <div class="row" style="justify-content:center;gap:24px;" onclick="event.stopPropagation()">
+          <button class="btn-48" onclick="S.player.sec=Math.max(0,S.player.sec-10);render()">↺10</button>
+          <button class="play-sq" style="border-radius:999px;width:56px;height:56px;" onclick="S.player.playing=!S.player.playing;render()">${S.player.playing?'❚❚':'▶'}</button>
+          <button class="btn-48" onclick="S.player.sec=Math.min(S.player.total,S.player.sec+10);render()">10↻</button>
+        </div>` :
+      `<div class="between">
+        <span style="font-size:11px;background:rgba(0,0,0,0.48);padding:4px 9px;border-radius:99px;">${S.connectedCast?'Casting · '+CAST_DEVICES.find(d=>d.id===S.connectedCast).name:'Media3 PlayerSurface · '+src.quality}</span>
+        ${!S.player.locked ? `<button onclick="event.stopPropagation();S.player.sec=Math.min(S.player.total,S.player.sec+85);toast('Skipped Intro (+85s)');render()" style="border:none;background:rgba(255,255,255,0.2);color:#fff;padding:6px 12px;border-radius:99px;font-size:11.5px;font-weight:700;cursor:pointer;">Skip Intro ›</button>` : ''}
+      </div>`}
+
+      ${S.player.error ? `<div style="background:rgba(20,22,29,0.92);border:1px solid var(--md-error);border-radius:14px;padding:12px;text-align:center;" onclick="event.stopPropagation()">
+        <div style="font-size:13px;font-weight:700;color:var(--md-error);">Source failed (HTTP 503 / Codec Error)</div>
+        <div class="row" style="justify-content:center;margin-top:8px;">
+          <button class="chip active" onclick="S.player.srcIdx=(S.player.srcIdx+1)%SOURCES.length;S.player.error=false;toast('Failed over to '+SOURCES[S.player.srcIdx].name);render()">Try Next Source</button>
+          <button class="chip" onclick="S.player.error=false;render()">Retry</button>
+        </div>
+      </div>` : ''}
+
+      ${S.player.locked ? `<div style="display:flex;justify-content:center;"><button class="cta-hero" onclick="event.stopPropagation();S.player.locked=false;render()">🔓 Tap to unlock controls</button></div>` :
+      `<div onclick="event.stopPropagation()">
+        ${S.player.sub !== 'Off' ? `<div style="text-align:center;margin-bottom:6px;"><span style="background:rgba(0,0,0,0.68);padding:3px 9px;border-radius:6px;font-size:11px;">[${S.player.sub}] Sample subtitle cue</span></div>` : ''}
+        ${(!land || S.player.controlsVisible) ? `<div class="between" style="font-size:12px;font-weight:600;">
+          <span id="timecode">${fmt(S.player.sec)} / ${fmt(S.player.total)}</span>
+          <button class="btn-48" style="width:40px;height:40px;" onclick="S.player.landscape=!S.player.landscape;S.player.controlsVisible=true;render()">${land?'⤢':'⛶'}</button>
+        </div>
+        <input id="scrubber" class="scrubber" type="range" min="0" max="${S.player.total}" value="${S.player.sec}" oninput="S.player.sec=+this.value;document.getElementById('timecode').textContent=fmt(S.player.sec)+' / '+fmt(S.player.total)" />` : ''}
+      </div>`}
+    </div>`;
+
+    vp.innerHTML = land ? videoArea : `${videoArea}
+      <div class="pad col">
+        <div>
+          <div style="font-size:18px;font-weight:700;">${m.title}</div>
+          <div style="font-size:12.5px;color:var(--md-on-surface-variant);">${ep.c} · ${src.provider} · ${src.quality} · ${S.player.speed} · ${S.player.aspect}</div>
+        </div>
+        <div class="action-strip">
+          <button class="action-pill clickable" onclick="S.castOpen=true;render()">⎙ Cast</button>
+          <button class="action-pill clickable" onclick="S.player.audioOpen=true;render()">CC Audio &amp; CC</button>
+          <button class="action-pill clickable" onclick="S.player.moreOpen=true;render()">⚙ Settings</button>
+        </div>
+        <div class="seg-bar">
+          <button class="${S.player.tab===0?'active':''}" onclick="S.player.tab=0;render()">Sources (${SOURCES.length})</button>
+          <button class="${S.player.tab===1?'active':''}" onclick="S.player.tab=1;render()">Episodes (${m.eps.length})</button>
+        </div>
+        ${S.player.tab===0 ? SOURCES.map((s,idx)=>`
+          <div class="card-row ${idx===S.player.srcIdx?'active':''}" onclick="S.player.srcIdx=${idx};S.player.error=false;toast('Switched to '+SOURCES[${idx}].name+' (position preserved)');render()">
+            <div><div style="font-size:14px;font-weight:600;">${idx===S.player.srcIdx?'▶ ':''}${s.name}</div><div style="font-size:12px;opacity:0.8;">${s.quality} · ${s.codec} · ${s.size} · ${s.audio}</div></div>
+          </div>`).join('') :
+          m.eps.map((e,idx)=>`
+          <div class="card-row ${idx===r.epIdx?'active':''}" onclick="openPlayer('${m.id}',${idx});toast('Replaced player with ${e.c} (back stack stays clean)')">
+            <div><div style="font-size:14px;font-weight:600;">${e.c} · ${e.t}</div><div style="font-size:12px;opacity:0.8;">${e.d}</div></div>
+          </div>`).join('')}
+      </div>`;
+    return;
+  }
+
+  if (r.type === 'search') {
+    const q = S.searchQ.trim().toLowerCase();
+    const res = !q ? S.items : S.items.filter(i => i.title.toLowerCase().includes(q) || i.category.toLowerCase().includes(q));
+    vp.innerHTML = `<div class="pad col">
+      <div style="font-size:18px;font-weight:700;">${!q ? 'Recent & Trending' : `Results for "${S.searchQ}"`}</div>
+      ${!q ? `<div class="row" style="flex-wrap:wrap;gap:6px;">${S.recent.map(t=>`<button class="chip" onclick="S.searchQ='${t}';render()">${t}</button>`).join('')}</div>` : ''}
+      ${res.length === 0 ? `<div class="empty-card"><strong>No results for "${S.searchQ}"</strong><button class="chip active" onclick="S.searchQ='';render()">Clear search</button></div>` :
+        res.map(m=>`<div class="card-row clickable" onclick="push({type:'detail',itemId:'${m.id}'})">
+          <div class="row"><div class="thumb" style="width:76px;height:46px;background:${PALETTES[m.id]};flex-shrink:0;"></div>
+          <div><div style="font-size:15px;font-weight:600;">${m.title}</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">${m.year} · ${m.category} · ${m.quality}</div></div></div>
+          <button class="btn-48 ghost" onclick="event.stopPropagation();S.ctx={itemId:'${m.id}',epIdx:null,sub:null};render()">⋮</button>
+        </div>`).join('')}
+    </div>`;
+    return;
+  }
+
+  if (r.type === 'settingsHub') {
+    const q = S.settingsQ.trim().toLowerCase();
+    const groups = [
+      { label: 'Sources & Playback', rows: [
+        { p:'Sources', sub:'Stremio add-ons & Jellyfin LAN', keys:'stremio jellyfin repo' },
+        { p:'Video Player', sub:'HW+ decoding, gestures & Auto-PiP', keys:'hw pip speed' },
+        { p:'Video Quality', sub:`Preferred Wi-Fi & TorrServer (${S.settings.torrUrl})`, keys:'torrserver hevc av1 4k' }
+      ]},
+      { label: 'Sync & System', rows: [
+        { p:'Network', sub:`DNS-over-HTTPS (${S.settings.doh}) & proxy`, keys:'doh dns cloudflare proxy' },
+        { p:'Privacy & Security', sub:'Incognito mode & live Android permissions', keys:'incognito notifications permission' }
+      ]}
+    ];
+    let any = false;
+    const htmlGroups = groups.map(g => {
+      const f = g.rows.filter(row => !q || row.p.toLowerCase().includes(q) || row.sub.toLowerCase().includes(q) || row.keys.includes(q));
+      if (!f.length) return '';
+      any = true;
+      return `<div class="sec-lbl">${g.label}</div><div class="grp">${f.map(row=>`
+        <div class="grp-row" onclick="push({type:'settingsSub',page:'${row.p}'})">
+          <div><div style="font-size:15px;font-weight:600;">${row.p}</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">${row.sub}</div></div>
+          <span>›</span>
+        </div>`).join('')}</div>`;
+    }).join('');
+
+    vp.innerHTML = `<div class="settings-wrap pad col">
+      <div class="row"><span class="btn-48 pcont">LS</span><div><div style="font-size:18px;font-weight:700;">Local Profile</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">LiteStream · Local-first</div></div></div>
+      <div class="grp-row" style="border-radius:999px;min-height:52px;cursor:text;">
+        <span>⌕</span>
+        <input class="search-input" value="${S.settingsQ}" placeholder="Search settings & nested toggles…" oninput="S.settingsQ=this.value;renderViewport()" />
+        ${S.settingsQ ? `<button class="btn-48 ghost" style="width:36px;height:36px;" onclick="S.settingsQ='';renderViewport()">✕</button>` : ''}
+      </div>
+      <div class="grp"><div class="grp-row" onclick="S.theme=S.theme==='light'?'dark':'light';document.documentElement.setAttribute('data-theme',S.theme);render()">
+        <div><div style="font-size:15px;font-weight:600;">Dark theme</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Persisted theme preference</div></div>
+        <div class="sw ${S.theme==='dark'?'on':''}"></div>
+      </div></div>
+      ${any ? htmlGroups : `<div class="empty-card"><strong>No matching settings</strong><button class="chip active" onclick="S.settingsQ='';renderViewport()">Clear search</button></div>`}
+    </div>`;
+    return;
+  }
+
+  if (r.type === 'settingsSub') {
+    let body = '';
+    if (r.page === 'Privacy & Security') {
+      body = `<div class="grp">
+        <div class="grp-row" onclick="S.settings.incognito=!S.settings.incognito;render()"><div><div style="font-size:15px;font-weight:600;">Incognito mode</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Pause watch history &amp; trackers</div></div><div class="sw ${S.settings.incognito?'on':''}"></div></div>
+      </div>
+      <div class="sec-lbl">Live Android Permissions (Declared Only)</div>
+      <div class="grp"><div class="grp-row" onclick="S.settings.notifPerm=S.settings.notifPerm==='Allowed'?'Denied':'Allowed';toast('POST_NOTIFICATIONS -> '+S.settings.notifPerm);render()">
+        <div><div style="font-size:15px;font-weight:600;">Notifications</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">POST_NOTIFICATIONS (API 33+)</div></div>
+        <span class="chip">${S.settings.notifPerm} ›</span>
+      </div></div>`;
+    } else if (r.page === 'Video Quality') {
+      body = `<div class="grp">
+        <div class="grp-row" onclick="const u=prompt('Edit TorrServer URL',S.settings.torrUrl);if(u&&u.startsWith('http')){S.settings.torrUrl=u;toast('Saved TorrServer URL');render()}else if(u){toast('URL must start with http:// or https://')}">
+          <div><div style="font-size:15px;font-weight:600;">TorrServer endpoint</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">${S.settings.torrUrl} (tap to edit)</div></div><span>✎</span>
+        </div>
+      </div>`;
+    } else if (r.page === 'Network') {
+      body = `<div class="grp"><div class="grp-row" style="flex-direction:column;align-items:flex-start;">
+        <div style="font-size:15px;font-weight:600;">DNS over HTTPS (DoH)</div>
+        <div class="row" style="flex-wrap:wrap;margin-top:6px;">${['Off','Cloudflare','Quad9','AdGuard'].map(d=>`<button class="chip ${S.settings.doh===d?'active':''}" onclick="S.settings.doh='${d}';toast('DoH: ${d}');render()">${d}</button>`).join('')}</div>
+      </div></div>`;
+    } else {
+      body = `<div class="grp">
+        <div class="grp-row" onclick="S.settings.stremio=!S.settings.stremio;render()"><div><div style="font-size:15px;font-weight:600;">Stremio add-ons</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Direct HTTP &amp; catalog add-ons</div></div><div class="sw ${S.settings.stremio?'on':''}"></div></div>
+        <div class="grp-row" onclick="S.settings.jellyfin=!S.settings.jellyfin;render()"><div><div style="font-size:15px;font-weight:600;">Jellyfin LAN server</div><div style="font-size:12.5px;color:var(--md-on-surface-variant);">Home NAS remux discovery</div></div><div class="sw ${S.settings.jellyfin?'on':''}"></div></div>
+      </div>`;
+    }
+    vp.innerHTML = `<div class="settings-wrap pad col"><div style="font-size:24px;font-weight:800;">${r.page}</div>${body}</div>`;
+  }
+}
+
+function renderDock() {
+  const r = curRoute();
+  const d = document.getElementById('dock');
+  const hide = r.type === 'player' && (S.player.landscape || S.player.locked);
+  d.classList.toggle('hidden', hide);
+
+  if (r.type === 'home' || r.type === 'library') {
+    d.innerHTML = `
+      <div class="dock-cap" style="flex:1;padding:4px;gap:4px;">
+        <button onclick="push({type:'home'})" style="flex:1;height:48px;border:none;border-radius:999px;font-weight:700;cursor:pointer;${r.type==='home'?'background:var(--md-primary);color:var(--md-on-primary);':'background:transparent;color:var(--md-on-surface-variant);'}">Home</button>
+        <button onclick="push({type:'library'})" style="flex:1;height:48px;border:none;border-radius:999px;font-weight:700;cursor:pointer;${r.type==='library'?'background:var(--md-primary);color:var(--md-on-primary);':'background:transparent;color:var(--md-on-surface-variant);'}">Library</button>
+      </div>
+      <button class="dock-cap clickable" style="width:58px;cursor:pointer;" onclick="push({type:'search'})" title="Search">⌕</button>`;
+  } else if (r.type === 'search') {
+    d.innerHTML = `
+      <button class="dock-cap clickable" style="width:58px;cursor:pointer;" onclick="popBack()" title="Close search">✕</button>
+      <div class="dock-cap" style="flex:1;padding:0 14px;gap:8px;">
+        <input id="dockSearch" class="search-input" value="${S.searchQ}" placeholder="Search movies, shows…" oninput="S.searchQ=this.value;renderViewport()" />
+        ${S.searchQ ? `<button class="btn-48 ghost" style="width:36px;height:36px;" onclick="S.searchQ='';render()">✕</button>` : ''}
+      </div>`;
+    setTimeout(() => document.getElementById('dockSearch')?.focus(), 20);
+  } else if (r.type === 'detail') {
+    const m = itemById(r.itemId);
+    d.innerHTML = `
+      <button class="dock-cap clickable" style="width:58px;cursor:pointer;" onclick="popBack()">←</button>
+      <div class="dock-cap" style="flex:1;justify-content:flex-start;padding:0 18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${m.title}</div>
+      <button class="dock-cap clickable" style="width:58px;cursor:pointer;" onclick="S.ctx={itemId:'${m.id}',epIdx:null,sub:null};render()" title="More options">⋮</button>`;
+  } else if (r.type === 'player') {
+    d.innerHTML = `
+      <button class="dock-cap cinema clickable" style="width:58px;cursor:pointer;" onclick="popBack()">←</button>
+      <div class="dock-cap cinema" style="flex:1;justify-content:space-evenly;padding:0 16px;">
+        <button class="tr-btn clickable" onclick="S.player.sec=Math.max(0,S.player.sec-10);render()">↺10</button>
+        <button class="play-sq clickable" onclick="S.player.playing=!S.player.playing;render()">${S.player.playing?'❚❚':'▶'}</button>
+        <button class="tr-btn clickable" onclick="S.player.sec=Math.min(S.player.total,S.player.sec+10);render()">10↻</button>
+      </div>`;
+  } else {
+    const title = r.type === 'settingsHub' ? 'Settings & Sources' : r.page;
+    d.innerHTML = `
+      <button class="dock-cap clickable" style="width:58px;cursor:pointer;" onclick="popBack()">←</button>
+      <div class="dock-cap" style="flex:1;justify-content:flex-start;padding:0 18px;">${title}</div>`;
+  }
+}
+
+function renderOverlays() {
+  const root = document.getElementById('overlayRoot');
+  let html = '';
+
+  if (S.ctx) {
+    const m = itemById(S.ctx.itemId);
+    const epLabel = S.ctx.epIdx !== null ? ` (${m.eps[S.ctx.epIdx].c})` : '';
+    html += `<div class="ctx-scrim" onclick="S.ctx=null;render()">
+      <div class="ctx-card" onclick="event.stopPropagation()">
+        <div style="font-size:12px;color:var(--md-on-surface-variant);padding:8px 12px;font-weight:600;">${m.title}${epLabel}</div>
+        ${S.ctx.sub === 'download' ? `
+          <button class="ctx-row" onclick="S.ctx.sub=null;render()"><span>↓ Download</span><span>⌄</span></button>
+          <button class="ctx-row" onclick="itemById('${m.id}').isDownloaded=true;S.ctx=null;toast('Queued 4K HDR');render()"><span>4K HDR10+</span><span>${m.size}</span></button>
+          <button class="ctx-row" onclick="itemById('${m.id}').isDownloaded=true;S.ctx=null;toast('Queued 1080p');render()"><span>1080p BluRay</span><span>1.4 GB</span></button>
+        ` : S.ctx.sub === 'cast' ? `
+          <button class="ctx-row" onclick="S.ctx.sub=null;render()"><span>⎙ Cast to TV</span><span>⌄</span></button>
+          ${CAST_DEVICES.map(d=>`<button class="ctx-row" onclick="S.connectedCast='${d.id}';S.ctx=null;toast('Casting directly to ${d.name}');render()"><span>${d.name}</span><span>›</span></button>`).join('')}
+        ` : `
+          <button class="ctx-row" onclick="openPlayer('${m.id}',${S.ctx.epIdx ?? 0})"><span>▶ Play now${epLabel}</span></button>
+          <button class="ctx-row" onclick="S.ctx=null;toggleWatchlist('${m.id}')"><span>${m.inWatchlist?'✓ Saved':'+ Watchlist'}</span></button>
+          <button class="ctx-row" onclick="S.ctx.sub='download';render()"><span>↓ Download</span><span>›</span></button>
+          <button class="ctx-row" onclick="S.ctx.sub='cast';render()"><span>⎙ Cast to TV</span><span>›</span></button>
+          <button class="ctx-row" style="color:var(--md-error);" onclick="const prevP=itemById('${m.id}').progress;const prevW=itemById('${m.id}').inWatchlist;itemById('${m.id}').progress=0;itemById('${m.id}').inWatchlist=false;S.ctx=null;toast('Removed ${m.title}',()=>{itemById('${m.id}').progress=prevP;itemById('${m.id}').inWatchlist=prevW;render()});render()"><span>Remove</span></button>
+        `}
+      </div>
+    </div>`;
+  }
+
+  if (S.castOpen) {
+    html += `<div class="scrim" onclick="S.castOpen=false;render()"><div class="sheet" onclick="event.stopPropagation()">
+      <div style="font-size:18px;font-weight:700;">Cast to Device (Root Sheet)</div>
+      ${CAST_DEVICES.map(d=>`<div class="card-row ${S.connectedCast===d.id?'active':''}" onclick="S.connectedCast=S.connectedCast==='${d.id}'?null:'${d.id}';S.castOpen=false;toast(S.connectedCast?'Casting to ${d.name}':'Disconnected Cast');render()">
+        <div><div style="font-size:14px;font-weight:600;">${d.name}</div><div style="font-size:12px;opacity:0.8;">${d.sub}</div></div>
+        <span>${S.connectedCast===d.id?'✓':''}</span>
+      </div>`).join('')}
+    </div></div>`;
+  }
+
+  if (S.player.audioOpen) {
+    const audios = ['English · Dolby Atmos', 'Hindi · 5.1 Surround', 'English · Stereo'];
+    const subs = ['English (CC)', 'Hindi', 'Off'];
+    html += `<div class="scrim" onclick="S.player.audioOpen=false;render()"><div class="sheet" onclick="event.stopPropagation()">
+      <div style="font-size:18px;font-weight:700;">Audio &amp; Subtitles</div>
+      <div class="sec-lbl">Audio Track</div>
+      ${audios.map(a=>`<div class="card-row ${S.player.audio===a?'active':''}" onclick="S.player.audio='${a}';toast('Audio: ${a}');render()"><span>${a}</span><span>${S.player.audio===a?'✓':''}</span></div>`).join('')}
+      <div class="sec-lbl">Subtitles</div>
+      ${subs.map(s=>`<div class="card-row ${S.player.sub===s?'active':''}" onclick="S.player.sub='${s}';toast('Subtitles: ${s}');render()"><span>${s}</span><span>${S.player.sub===s?'✓':''}</span></div>`).join('')}
+    </div></div>`;
+  }
+
+  if (S.player.moreOpen) {
+    const speeds = ['0.75×','1.0×','1.25×','1.5×','2.0×'];
+    const aspects = ['Fit','Fill','16:9','20:9'];
+    const sleeps = ['Off','15 min','30 min','60 min'];
+    html += `<div class="scrim" style="background:rgba(0,0,0,0.35);" onclick="S.player.moreOpen=false;render()"></div>
+    <div class="drawer">
+      <button onclick="const i=(speeds.indexOf(S.player.speed)+1)%speeds.length;S.player.speed=speeds[i];toast('Speed: '+S.player.speed);render()"><span>Speed</span><span>${S.player.speed}</span></button>
+      <button onclick="const i=(aspects.indexOf(S.player.aspect)+1)%aspects.length;S.player.aspect=aspects[i];toast('Aspect: '+S.player.aspect);render()"><span>Aspect ratio</span><span>${S.player.aspect}</span></button>
+      <button onclick="S.player.moreOpen=false;toast('PiP requires Android OS runtime');render()"><span>Picture-in-picture</span><span>OS</span></button>
+      <button onclick="S.player.locked=true;S.player.moreOpen=false;render()"><span>Lock controls</span><span>🔒</span></button>
+      <button onclick="S.player.landscape=!S.player.landscape;S.player.moreOpen=false;render()"><span>Rotate video</span><span>${S.player.landscape?'Portrait':'20:9'}</span></button>
+      <button onclick="const i=(sleeps.indexOf(S.player.sleep)+1)%sleeps.length;S.player.sleep=sleeps[i];toast('Sleep: '+S.player.sleep);render()"><span>Sleep timer</span><span>${S.player.sleep}</span></button>
+    </div>`;
+  }
+
+  root.innerHTML = html;
+}
+
+function renderSnack() {
+  const el = document.getElementById('snackRoot');
+  if (!S.snack) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="snackbar"><span>${S.snack.msg}</span>${S.snack.undoFn ? `<button id="undoBtn" style="border:none;background:transparent;color:#8AA8FF;font-weight:700;cursor:pointer;">UNDO</button>` : ''}</div>`;
+  if (S.snack.undoFn) {
+    document.getElementById('undoBtn').onclick = () => { const fn = S.snack.undoFn; S.snack = null; renderSnack(); fn(); };
+  }
+}
+
+function render() { renderViewport(); renderDock(); renderOverlays(); renderSnack(); }
+
+document.getElementById('btnTheme').onclick = () => {
+  S.theme = S.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', S.theme);
+  render();
+};
+document.getElementById('btnSimErr').onclick = () => {
+  if (curRoute().type !== 'player') openPlayer('morning-show', 0);
+  S.player.error = true;
+  render();
+};
+document.getElementById('btnSimEmpty').onclick = () => {
+  S.zeroSources = !S.zeroSources;
+  push({ type: 'home' });
+};
+document.getElementById('btnReset').onclick = () => {
+  resetState();
+  document.documentElement.setAttribute('data-theme', 'light');
+  render();
+};
+
+render();
+</script>
+</body>
+</html>

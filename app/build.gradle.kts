@@ -26,6 +26,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -38,7 +39,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-
     buildFeatures {
         compose = true
         // 100% pure Jetpack Compose — no ViewBinding or XML layouts
@@ -47,25 +47,26 @@ android {
 }
 
 dependencies {
-    // Latest Jetpack Compose BOM as of November 2026 (brings Compose 1.13.0 across core modules)
-    // Requires Kotlin 2.2+ (recommended 2.3.21 / 2.4.0) and compileSdk 37+
+    // Latest Jetpack Compose BOM as of November 2026 (brings Compose 1.13.0 + Material 3 1.5.0)
     val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
-    // Latest AndroidX Core, Lifecycle, and Activity Compose (Nov 2026)
+    // AndroidX Core, Lifecycle (with collectAsStateWithLifecycle), Activity Compose
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.activity:activity-compose:1.13.0")
 
-    // Pure Jetpack Compose UI + Material 3 (version managed by Compose BOM 2026.11.01)
+    // Pure Jetpack Compose UI + Material 3 + Adaptive 1.3.0 (Window Size Classes)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.material3.adaptive:adaptive:1.3.0")
 
     // Pure Compose Media3 1.11.1 (native Compose PlayerSurface — ZERO XML PlayerView / AndroidView)
     val media3Version = "1.11.1"
@@ -77,6 +78,10 @@ dependencies {
     // Coil 3 for async Compose poster/hero artwork
     implementation("io.coil-kt.coil3:coil-compose:3.1.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.1.0")
+
+    // Unit & Characterization Testing
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
