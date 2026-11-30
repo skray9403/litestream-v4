@@ -11,15 +11,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +46,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -53,7 +54,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,92 +66,48 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.litestream.app.R
 import com.litestream.app.model.ScreenRoute
 import com.litestream.app.ui.theme.LiteStreamMotion
+import com.litestream.app.ui.theme.LiteStreamTokens
 import com.litestream.app.ui.theme.LocalLiteStreamColors
 
 /**
- * Frozen Stage 10 zero-sum 364dp geometry:
- * leftW + leftGap + centerW + rightGap + rightW == 364dp ALWAYS.
- * - Portrait Player uses roomy 2-capsule Cinema dock (58 + 10 + 296 = 364dp) after moving
- *   Cast / Audio & CC / Settings to the portrait action pill strip (DEC-003).
- * - SettingsHub uses RightCapsuleMode.NONE (UX-06 fix).
+ * CR-002: Explicit sealed DockMode strictly derived from the navigation back stack's currentRoute.
+ * Never maintains an independent navigation state.
  */
 @Immutable
-data class DockSpec(
-    val leftW: Float,
-    val leftGap: Float,
-    val centerW: Float,
-    val rightGap: Float,
-    val rightW: Float,
-    val leftIconMorph: Float,
-    val tabPos: Float,
-    val opTabs: Float,
-    val opTitle: Float,
-    val opSearch: Float,
-    val opPlayer: Float,
-    val rightMode: RightCapsuleMode,
-    val cinema: Boolean
-)
+sealed interface DockMode {
+    data class RootNav(val activeTab: ScreenRoute) : DockMode
+    data object Search : DockMode
+    data object DetailToolbar : DockMode
+    data object PlayerTransport : DockMode
+    data object SettingsToolbar : DockMode
 
-enum class RightCapsuleMode { SEARCH, MORE, NONE }
+    val isCinema: Boolean get() = this is PlayerTransport
+    val hasBackCapsule: Boolean get() = this !is RootNav
+}
 
-fun dockSpecFor(route: ScreenRoute): DockSpec = when (route) {
-    ScreenRoute.Home -> DockSpec(
-        leftW = 0f, leftGap = 0f, centerW = 296f, rightGap = 10f, rightW = 58f,
-        leftIconMorph = 0f, tabPos = 0f, opTabs = 1f, opTitle = 0f, opSearch = 0f, opPlayer = 0f,
-        rightMode = RightCapsuleMode.SEARCH, cinema = false
-    )
-    ScreenRoute.Library -> DockSpec(
-        leftW = 0f, leftGap = 0f, centerW = 296f, rightGap = 10f, rightW = 58f,
-        leftIconMorph = 0f, tabPos = 1f, opTabs = 1f, opTitle = 0f, opSearch = 0f, opPlayer = 0f,
-        rightMode = RightCapsuleMode.SEARCH, cinema = false
-    )
-    ScreenRoute.Search -> DockSpec(
-        leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
-        leftIconMorph = 1f, tabPos = 0f, opTabs = 0f, opTitle = 0f, opSearch = 1f, opPlayer = 0f,
-        rightMode = RightCapsuleMode.NONE, cinema = false
-    )
-    is ScreenRoute.Player -> DockSpec(
-        leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
-        leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 0f, opSearch = 0f, opPlayer = 1f,
-        rightMode = RightCapsuleMode.NONE, cinema = true
-    )
-    is ScreenRoute.Detail -> DockSpec(
-        leftW = 58f, leftGap = 9f, centerW = 230f, rightGap = 9f, rightW = 58f,
-        leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 1f, opSearch = 0f, opPlayer = 0f,
-        rightMode = RightCapsuleMode.MORE, cinema = false
-    )
+fun dockModeFor(route: ScreenRoute): DockMode = when (route) {
+    ScreenRoute.Home -> DockMode.RootNav(ScreenRoute.Home)
+    ScreenRoute.Library -> DockMode.RootNav(ScreenRoute.Library)
+    ScreenRoute.Search -> DockMode.Search
+    is ScreenRoute.Detail -> DockMode.DetailToolbar
+    is ScreenRoute.Player -> DockMode.PlayerTransport
     ScreenRoute.SettingsHub,
-    is ScreenRoute.SettingsSub -> DockSpec(
-        leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
-        leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 1f, opSearch = 0f, opPlayer = 0f,
-        rightMode = RightCapsuleMode.NONE, cinema = false
-    )
+    is ScreenRoute.SettingsSub -> DockMode.SettingsToolbar
 }
 
-fun lerpDockSpec(from: DockSpec, to: DockSpec, fraction: Float): DockSpec {
-    val t = fraction.coerceIn(0f, 1f)
-    return DockSpec(
-        leftW = lerp(from.leftW, to.leftW, t),
-        leftGap = lerp(from.leftGap, to.leftGap, t),
-        centerW = lerp(from.centerW, to.centerW, t),
-        rightGap = lerp(from.rightGap, to.rightGap, t),
-        rightW = lerp(from.rightW, to.rightW, t),
-        leftIconMorph = lerp(from.leftIconMorph, to.leftIconMorph, t),
-        tabPos = lerp(from.tabPos, to.tabPos, t),
-        opTabs = lerp(from.opTabs, to.opTabs, t),
-        opTitle = lerp(from.opTitle, to.opTitle, t),
-        opSearch = lerp(from.opSearch, to.opSearch, t),
-        opPlayer = lerp(from.opPlayer, to.opPlayer, t),
-        rightMode = if (t < 0.5f) from.rightMode else to.rightMode,
-        cinema = if (t < 0.5f) from.cinema else to.cinema
-    )
-}
-
+/**
+ * CR-001 & CR-002: Responsive MorphingBottomBar (Compact 320–599dp only).
+ * - Uses widthIn(max = 380.dp).fillMaxWidth() (zero Modifier.scale() or proportional shrinking).
+ * - Enforces >=48dp real clickable hitboxes on every control across 320–599dp & 200% font scale.
+ * - Adapts at narrow widths (<360dp or fontScale >= 1.5f) by reducing gaps 10dp->6dp and hiding
+ *   optional destination text labels (retaining full contentDescription).
+ * - RootNav hosts all 3 root destinations (Home, Library, Search) + optional Settings capsule
+ *   with zero duplicate Search capsule.
+ */
 @Composable
 fun MorphingBottomBar(
     currentRoute: ScreenRoute,
@@ -161,7 +120,7 @@ fun MorphingBottomBar(
     isPlaying: Boolean,
     onSelectTab: (ScreenRoute) -> Unit,
     onBackClick: () -> Unit,
-    onSearchClick: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onRewindClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
@@ -170,56 +129,44 @@ fun MorphingBottomBar(
     modifier: Modifier = Modifier
 ) {
     val ext = LocalLiteStreamColors.current
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
-    val fitScale = ((screenWidthDp - 24f) / LiteStreamMotion.DOCK_RAIL_WIDTH_DP).coerceAtMost(1f)
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val fontScale = LocalDensity.current.fontScale
+    val isNarrowOrLargeFont = screenWidthDp < 360 || fontScale >= 1.5f
+    val interGap = if (isNarrowOrLargeFont) 6.dp else 10.dp
+    val showTabLabels = !isNarrowOrLargeFont
     val dockH = LiteStreamMotion.DOCK_HEIGHT_DP.dp
     val searchFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(currentRoute) {
-        if (currentRoute is ScreenRoute.Search) {
+    val activeMode = remember(currentRoute) { dockModeFor(currentRoute) }
+    val targetMode = remember(currentRoute, previousRoute, predictiveBackProgress) {
+        if (predictiveBackProgress >= 0.5f && previousRoute != null) dockModeFor(previousRoute)
+        else activeMode
+    }
+
+    LaunchedEffect(activeMode) {
+        if (activeMode is DockMode.Search) {
             runCatching { searchFocusRequester.requestFocus() }
         }
     }
 
-    val baseSpec = remember(currentRoute) { dockSpecFor(currentRoute) }
-    val targetSpec = if (predictiveBackProgress > 0f && previousRoute != null) {
-        lerpDockSpec(baseSpec, dockSpecFor(previousRoute), predictiveBackProgress)
-    } else {
-        baseSpec
-    }
-
     val springSpec = remember { LiteStreamMotion.dockSpring<Float>() }
-    val isScrubbing = predictiveBackProgress > 0f
-
-    val leftW by animateFloatAsState(targetSpec.leftW, if (isScrubbing) LiteStreamMotion.snappySpring() else springSpec, label = "leftW")
-    val leftGap by animateFloatAsState(targetSpec.leftGap, springSpec, label = "leftGap")
-    val centerW by animateFloatAsState(targetSpec.centerW, springSpec, label = "centerW")
-    val rightGap by animateFloatAsState(targetSpec.rightGap, springSpec, label = "rightGap")
-    val rightW by animateFloatAsState(targetSpec.rightW, springSpec, label = "rightW")
-    val leftMorph by animateFloatAsState(targetSpec.leftIconMorph, springSpec, label = "leftMorph")
-    val tabPos by animateFloatAsState(targetSpec.tabPos, springSpec, label = "tabPos")
-    val opTabs by animateFloatAsState(targetSpec.opTabs, springSpec, label = "opTabs")
-    val opTitle by animateFloatAsState(targetSpec.opTitle, springSpec, label = "opTitle")
-    val opSearch by animateFloatAsState(targetSpec.opSearch, springSpec, label = "opSearch")
-    val opPlayer by animateFloatAsState(targetSpec.opPlayer, springSpec, label = "opPlayer")
-
-    val dockScale by animateFloatAsState(
-        targetValue = (if (currentRoute.isRootTab && isCompacted && !isScrubbing) LiteStreamMotion.DOCK_SCROLL_COMPACT_SCALE else 1f) * fitScale,
-        animationSpec = springSpec,
-        label = "dockScale"
-    )
     val dockAlpha by animateFloatAsState(if (isHidden) 0f else 1f, springSpec, label = "dockAlpha")
     val dockTranslationY by animateDpAsState(
-        targetValue = if (isHidden) 96.dp else if (currentRoute.isRootTab && isCompacted) 4.dp else 0.dp,
+        targetValue = if (isHidden) 96.dp else if (activeMode is DockMode.RootNav && isCompacted) 4.dp else 0.dp,
         animationSpec = LiteStreamMotion.dockSpring(),
         label = "dockY"
     )
+    val leftMorph by animateFloatAsState(
+        targetValue = if (targetMode is DockMode.Search) 1f else 0f,
+        animationSpec = springSpec,
+        label = "leftMorph"
+    )
 
-    val capsuleBg by animateColorAsState(if (targetSpec.cinema) ext.cinemaDockBg else ext.dockPillBg, label = "capsuleBg")
-    val capsuleFg by animateColorAsState(if (targetSpec.cinema) Color.White else MaterialTheme.colorScheme.onSurface, label = "capsuleFg")
-    val capsuleBorder by animateColorAsState(if (targetSpec.cinema) Color.White.copy(alpha = 0.14f) else ext.dockPillBorder, label = "capsuleBorder")
+    val capsuleBg by animateColorAsState(if (targetMode.isCinema) ext.cinemaDockBg else ext.dockPillBg, label = "capsuleBg")
+    val capsuleFg by animateColorAsState(if (targetMode.isCinema) Color.White else MaterialTheme.colorScheme.onSurface, label = "capsuleFg")
+    val capsuleBorder by animateColorAsState(if (targetMode.isCinema) Color.White.copy(alpha = 0.14f) else ext.dockPillBorder, label = "capsuleBorder")
 
-    val backCd = if (currentRoute is ScreenRoute.Search) {
+    val backCd = if (targetMode is DockMode.Search) {
         stringResource(R.string.cd_close_search)
     } else {
         stringResource(R.string.cd_navigate_back)
@@ -229,28 +176,28 @@ fun MorphingBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
             .graphicsLayer {
                 alpha = dockAlpha
-                scaleX = dockScale
-                scaleY = dockScale
                 translationY = dockTranslationY.toPx()
             },
         contentAlignment = Alignment.Center
     ) {
+        // CR-001: widthIn(max = 380.dp) BEFORE fillMaxWidth() so max width is respected without scaling
         Row(
             modifier = Modifier
-                .width(LiteStreamMotion.DOCK_RAIL_WIDTH_DP.dp)
+                .widthIn(max = LiteStreamMotion.DOCK_MAX_WIDTH_DP.dp)
+                .fillMaxWidth()
                 .height(dockH),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.spacedBy(interGap, Alignment.CenterHorizontally)
         ) {
-            if (leftW > 1f) {
+            // Left Back / Close Capsule (always >= 48dp real hitbox when visible)
+            if (targetMode.hasBackCapsule) {
                 Surface(
                     modifier = Modifier
-                        .width(leftW.dp)
-                        .height(dockH)
-                        .graphicsLayer { alpha = (leftW / 58f).coerceIn(0f, 1f) }
+                        .defaultMinSize(minWidth = LiteStreamTokens.MinTouchTarget, minHeight = LiteStreamTokens.MinTouchTarget)
+                        .size(dockH)
                         .semantics {
                             contentDescription = backCd
                             role = Role.Button
@@ -258,7 +205,7 @@ fun MorphingBottomBar(
                     shape = CircleShape,
                     color = capsuleBg,
                     border = BorderStroke(1.dp, capsuleBorder),
-                    shadowElevation = 8.dp,
+                    shadowElevation = 6.dp,
                     onClick = onBackClick
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -267,94 +214,81 @@ fun MorphingBottomBar(
                 }
             }
 
-            if (leftGap > 0.5f) Spacer(Modifier.width(leftGap.dp))
-
+            // Center Primary Capsule (flexible with explicit min widths per CR-001 width budget)
             Surface(
                 modifier = Modifier
-                    .width(centerW.dp)
+                    .weight(1f)
+                    .defaultMinSize(minWidth = 144.dp, minHeight = LiteStreamTokens.MinTouchTarget)
                     .height(dockH),
                 shape = CircleShape,
                 color = capsuleBg,
                 border = BorderStroke(1.dp, capsuleBorder),
-                shadowElevation = 8.dp
+                shadowElevation = 6.dp
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (opTabs > 0.02f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(4.dp)
-                                .alpha(opTabs)
-                        ) {
-                            val halfWidth = ((centerW - 8f) / 2f).coerceAtLeast(0f)
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = (halfWidth * tabPos).dp)
-                                    .width(halfWidth.dp)
-                                    .fillMaxHeight()
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                            )
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                DockTabItem(
-                                    label = stringResource(R.string.nav_home),
-                                    selected = tabPos < 0.5f,
-                                    icon = Icons.Outlined.Home,
-                                    onClick = { onSelectTab(ScreenRoute.Home) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                DockTabItem(
-                                    label = stringResource(R.string.nav_library),
-                                    selected = tabPos >= 0.5f,
-                                    icon = Icons.Outlined.VideoLibrary,
-                                    onClick = { onSelectTab(ScreenRoute.Library) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-
-                    if (opTitle > 0.02f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 20.dp)
-                                .alpha(opTitle),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            Text(
-                                text = centerTitle,
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = capsuleFg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (opSearch > 0.02f) {
+                when (targetMode) {
+                    is DockMode.RootNav -> {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(start = 16.dp, end = 6.dp)
-                                .alpha(opSearch),
+                                .padding(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            DockTabItem(
+                                label = stringResource(R.string.nav_home),
+                                showLabel = showTabLabels,
+                                selected = targetMode.activeTab is ScreenRoute.Home,
+                                icon = Icons.Outlined.Home,
+                                onClick = { onSelectTab(ScreenRoute.Home) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            DockTabItem(
+                                label = stringResource(R.string.nav_library),
+                                showLabel = showTabLabels,
+                                selected = targetMode.activeTab is ScreenRoute.Library,
+                                icon = Icons.Outlined.VideoLibrary,
+                                onClick = { onSelectTab(ScreenRoute.Library) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            DockTabItem(
+                                label = stringResource(R.string.nav_search),
+                                showLabel = showTabLabels,
+                                selected = false,
+                                icon = Icons.Outlined.Search,
+                                onClick = { onSelectTab(ScreenRoute.Search) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    DockMode.Search -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 14.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = onSearchQueryChange,
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = capsuleFg, fontWeight = FontWeight.Medium),
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = capsuleFg),
                                 cursorBrush = SolidColor(ext.accent),
                                 decorationBox = { inner ->
                                     if (searchQuery.isEmpty()) {
                                         Text(
                                             text = stringResource(R.string.search_placeholder),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     inner()
@@ -366,7 +300,7 @@ fun MorphingBottomBar(
                             if (searchQuery.isNotEmpty()) {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(LiteStreamTokens.MinTouchTarget)
                                         .clip(CircleShape)
                                         .clickable(onClick = { onSearchQueryChange("") }),
                                     contentAlignment = Alignment.Center
@@ -382,80 +316,121 @@ fun MorphingBottomBar(
                         }
                     }
 
-                    if (opPlayer > 0.02f) {
+                    DockMode.DetailToolbar,
+                    DockMode.SettingsToolbar -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                text = centerTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = capsuleFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    DockMode.PlayerTransport -> {
                         val playCorner by animateDpAsState(if (isPlaying) 14.dp else 22.dp, LiteStreamMotion.dockSpring(), label = "playCorner")
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 18.dp)
-                                .alpha(opPlayer),
+                                .padding(horizontal = if (isNarrowOrLargeFont) 4.dp else 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(LiteStreamTokens.MinTouchTarget)
                                     .clip(CircleShape)
                                     .clickable(onClick = onRewindClick),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.FastRewind, contentDescription = stringResource(R.string.cd_rewind_10), tint = Color.White, modifier = Modifier.size(24.dp))
+                                Icon(Icons.Outlined.FastRewind, contentDescription = stringResource(R.string.cd_rewind_10), tint = Color.White, modifier = Modifier.size(22.dp))
                             }
                             Surface(
-                                modifier = Modifier.size(width = 64.dp, height = 44.dp),
+                                modifier = Modifier.size(width = 60.dp, height = LiteStreamTokens.MinTouchTarget - 4.dp),
                                 shape = RoundedCornerShape(playCorner),
-                                color = Color(0xFF7B93F5),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
                                 onClick = onPlayPauseClick
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                                         contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
-                                        tint = Color(0xFF0E1325),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(LiteStreamTokens.MinTouchTarget)
                                     .clip(CircleShape)
                                     .clickable(onClick = onForwardClick),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.FastForward, contentDescription = stringResource(R.string.cd_forward_10), tint = Color.White, modifier = Modifier.size(24.dp))
+                                Icon(Icons.Outlined.FastForward, contentDescription = stringResource(R.string.cd_forward_10), tint = Color.White, modifier = Modifier.size(22.dp))
                             }
                         }
                     }
                 }
             }
 
-            if (rightGap > 0.5f) Spacer(Modifier.width(rightGap.dp))
-
-            if (rightW > 1f) {
-                Surface(
-                    modifier = Modifier
-                        .width(rightW.dp)
-                        .height(dockH)
-                        .graphicsLayer { alpha = (rightW / 58f).coerceIn(0f, 1f) },
-                    shape = CircleShape,
-                    color = capsuleBg,
-                    border = BorderStroke(1.dp, capsuleBorder),
-                    shadowElevation = 8.dp,
-                    onClick = {
-                        if (targetSpec.rightMode == RightCapsuleMode.SEARCH) onSearchClick()
-                        else onMoreClick()
-                    }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (targetSpec.rightMode == RightCapsuleMode.SEARCH) Icons.Outlined.Search else Icons.Outlined.MoreVert,
-                            contentDescription = stringResource(if (targetSpec.rightMode == RightCapsuleMode.SEARCH) R.string.cd_search else R.string.cd_more_options),
-                            tint = capsuleFg,
-                            modifier = Modifier.size(22.dp)
-                        )
+            // Right Contextual Capsule (Settings on RootNav, More on DetailToolbar; absent on Search/Player/Settings)
+            when (targetMode) {
+                is DockMode.RootNav -> {
+                    Surface(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = LiteStreamTokens.MinTouchTarget, minHeight = LiteStreamTokens.MinTouchTarget)
+                            .size(dockH),
+                        shape = CircleShape,
+                        color = capsuleBg,
+                        border = BorderStroke(1.dp, capsuleBorder),
+                        shadowElevation = 6.dp,
+                        onClick = onOpenSettings
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = stringResource(R.string.cd_profile_settings),
+                                tint = capsuleFg,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
+
+                DockMode.DetailToolbar -> {
+                    Surface(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = LiteStreamTokens.MinTouchTarget, minHeight = LiteStreamTokens.MinTouchTarget)
+                            .size(dockH),
+                        shape = CircleShape,
+                        color = capsuleBg,
+                        border = BorderStroke(1.dp, capsuleBorder),
+                        shadowElevation = 6.dp,
+                        onClick = onMoreClick
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(R.string.cd_more_options),
+                                tint = capsuleFg,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+
+                DockMode.Search,
+                DockMode.PlayerTransport,
+                DockMode.SettingsToolbar -> Unit
             }
         }
     }
@@ -464,29 +439,46 @@ fun MorphingBottomBar(
 @Composable
 private fun DockTabItem(
     label: String,
+    showLabel: Boolean,
     selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        label = "tabBg"
+    )
     val fg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "tabFg"
     )
     Row(
         modifier = modifier
+            .defaultMinSize(minWidth = LiteStreamTokens.MinTouchTarget, minHeight = LiteStreamTokens.MinTouchTarget)
             .fillMaxHeight()
             .clip(CircleShape)
+            .background(bg)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
+                contentDescription = label
             }
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (showLabel) 8.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
-        Text(text = label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (showLabel) {
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

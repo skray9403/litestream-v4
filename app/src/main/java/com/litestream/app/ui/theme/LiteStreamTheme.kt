@@ -29,14 +29,13 @@ import androidx.compose.ui.unit.sp
 import com.litestream.app.model.ThemeMode
 
 /**
- * Frozen Stage 10 motion constants (DESIGN_SPEC.md §1).
+ * Motion & dock constants (updated per CR-001/CR-002: responsive max width 380dp, zero proportional scaling).
  */
 object LiteStreamMotion {
-    const val DOCK_RAIL_WIDTH_DP = 364f
-    const val DOCK_HEIGHT_DP = 58f
+    const val DOCK_MAX_WIDTH_DP = 380f
+    const val DOCK_HEIGHT_DP = 56f
     const val DOCK_SPRING_STIFFNESS = 920f
     const val DOCK_SPRING_DAMPING_RATIO = 0.95f
-    const val DOCK_SCROLL_COMPACT_SCALE = 0.84f
 
     const val BACK_COMMIT_THRESHOLD = 0.36f
     const val BACK_MIN_SCALE = 0.89f
@@ -62,24 +61,22 @@ object LiteStreamMotion {
 }
 
 /**
- * Frozen Stage 10 spacing, shape, and 48dp accessibility touch-target tokens (DESIGN_SPEC.md §1).
+ * Spacing, shape, and 48dp accessibility touch-target tokens (CR-004 calmer 16dp settings containers).
  */
 object LiteStreamTokens {
     val MinTouchTarget = 48.dp
-    val GroupOuterCorner = 24.dp
+    val GroupOuterCorner = 16.dp
     val GroupInnerCorner = 4.dp
     val GroupRowGap = 2.dp
 
     val MenuWidth = 228.dp
-    val MenuCorner = 22.dp
+    val MenuCorner = 20.dp
 
     val HeroCtaHeight = 48.dp
-    val ChipHeight = 36.dp
-    val ConnectedSegmentHeight = 44.dp
-    val DetailSplitButtonHeight = 48.dp
-    val SettingIconBadgeSize = 40.dp
-    val SwitchWidth = 52.dp
-    val SwitchHeight = 32.dp
+    val ChipHeight = 40.dp
+    val ConnectedSegmentHeight = 48.dp
+    val DetailButtonHeight = 48.dp
+    val SettingIconBadgeSize = 36.dp
 
     fun groupedRowShape(index: Int, count: Int): RoundedCornerShape {
         return when {
@@ -114,7 +111,8 @@ data class LiteStreamExtendedColors(
     val dockPillBg: Color,
     val dockPillBorder: Color,
     val cinemaDockBg: Color,
-    val scrubberAccent: Color,
+    /** CR-006: Named playback-only cinema accent token (#FF3B5C). Confined strictly to active playback progress/scrubbers. */
+    val cinemaAccent: Color,
     val menuCardBg: Color,
     val menuHighlight: Color,
     val heroFadeTarget: Color
@@ -132,7 +130,7 @@ private val LightExtendedColors = LiteStreamExtendedColors(
     dockPillBg = Color(0xF7FFFFFF),
     dockPillBorder = Color(0x1712141A),
     cinemaDockBg = Color(0xEE161922),
-    scrubberAccent = Color(0xFFFF3B5C),
+    cinemaAccent = Color(0xFFFF3B5C),
     menuCardBg = Color(0xFFFFFFFF),
     menuHighlight = Color(0xFFEAEFF9),
     heroFadeTarget = Color(0xFFF3F0EB)
@@ -150,7 +148,7 @@ private val DarkExtendedColors = LiteStreamExtendedColors(
     dockPillBg = Color(0xF21C202A),
     dockPillBorder = Color(0x24FFFFFF),
     cinemaDockBg = Color(0xF212151D),
-    scrubberAccent = Color(0xFFFF3B5C),
+    cinemaAccent = Color(0xFFFF3B5C),
     menuCardBg = Color(0xFF1E212B),
     menuHighlight = Color(0x388AA8FF),
     heroFadeTarget = Color(0xFF0E1015)
@@ -166,6 +164,8 @@ private val LightColorScheme = lightColorScheme(
     onPrimaryContainer = Color(0xFF152B69),
     secondary = Color(0xFF3154D1),
     onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE2E8FF),
+    onSecondaryContainer = Color(0xFF132459),
     error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
     background = Color(0xFFF3F0EB),
@@ -173,7 +173,7 @@ private val LightColorScheme = lightColorScheme(
     surface = Color(0xFFF3F0EB),
     onSurface = Color(0xFF14161C),
     surfaceVariant = Color(0xFFFFFFFF),
-    onSurfaceVariant = Color(0xFF5A6070),
+    onSurfaceVariant = Color(0xFF545A69),
     outline = Color(0x2112141A)
 )
 
@@ -184,6 +184,8 @@ private val DarkColorScheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFD8E2FF),
     secondary = Color(0xFF8AA8FF),
     onSecondary = Color(0xFF0E1015),
+    secondaryContainer = Color(0xFF233054),
+    onSecondaryContainer = Color(0xFFDDE5FF),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410),
     background = Color(0xFF0E1015),
@@ -191,30 +193,31 @@ private val DarkColorScheme = darkColorScheme(
     surface = Color(0xFF0E1015),
     onSurface = Color(0xFFF2F4FA),
     surfaceVariant = Color(0xFF171A22),
-    onSurfaceVariant = Color(0xFF9AA2B4),
+    onSurfaceVariant = Color(0xFFA2AABF),
     outline = Color(0x24FFFFFF)
 )
 
-// Frozen Stage 10 typography scale — every style enforces lineHeight >= fontSize + 4.sp (UX-18)
+// CR-006: Calmer typography hierarchy — Bold/SemiBold reserved for display & section headings,
+// Medium for interactive labels, Normal for body/metadata; LabelSmall >= 12sp with generous line heights.
 private val LiteStreamTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 26.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp
+        letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 21.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.2).sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.1).sp
     ),
@@ -239,17 +242,17 @@ private val LiteStreamTypography = Typography(
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.1.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.3.sp
     )
 )
 

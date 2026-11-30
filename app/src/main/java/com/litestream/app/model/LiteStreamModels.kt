@@ -18,7 +18,7 @@ enum class FeedLoadState {
 }
 
 /**
- * All navigation destinations in LiteStream.
+ * All v1 navigation destinations in LiteStream (explicit v1 route graph per CR-004).
  */
 sealed interface ScreenRoute {
     data object Home : ScreenRoute
@@ -30,30 +30,49 @@ sealed interface ScreenRoute {
     data class SettingsSub(val page: SettingsSubpage) : ScreenRoute
 
     val isRootTab: Boolean
-        get() = this is Home || this is Library
+        get() = this is Home || this is Library || this is Search
 }
 
+/**
+ * CR-004: Explicit 8-route v1 Settings graph (Downloads, Telegram, Websites, YouTube, Battery removed).
+ */
 enum class SettingsSubpage(val title: String, val subtitle: String) {
     SOURCES("Sources", "Stremio add-ons & home servers"),
-    TELEGRAM("Telegram", "Public channels & private chat streams"),
-    WEBSITES("Websites", "Play videos from any site with ad-blocking"),
     VIDEO_PLAYER("Video player", "Gestures, double-tap seek & hardware decode"),
     VIDEO_QUALITY("Video quality", "Preferred resolution, codecs & TorrServer"),
     SUBTITLES("Subtitles & intros", "Track language, styling & skip intro/outro"),
-    DOWNLOADS("Downloads", "Quality, folders, clean-up & Private downloads"),
     TRACKING("Tracking", "AniList, MyAnimeList, Kitsu & Trakt sync"),
-    YOUTUBE("YouTube account", "Anonymous playback or Google sign-in"),
-    NOTIFICATIONS("Notifications", "New episodes & extension updates"),
     NETWORK("Network", "DNS-over-HTTPS, proxy & connection retries"),
-    BATTERY("Background & battery", "Unrestricted background sync"),
+    NOTIFICATIONS("Notifications", "New episodes & extension updates"),
     PRIVACY("Privacy & security", "Incognito mode, app lock & Android permissions")
 }
 
+/**
+ * CR-004: v1 Library segments (Downloads deferred to P2).
+ */
 enum class LibrarySegment(val label: String) {
     UP_NEXT("Up Next"),
-    WATCHLIST("Watchlist"),
-    DOWNLOADS("Downloads")
+    WATCHLIST("Watchlist")
 }
+
+/**
+ * CR-005: Stream playback error classification for deterministic failover.
+ */
+enum class StreamErrorType {
+    RECOVERABLE,
+    PERMANENT
+}
+
+/**
+ * CR-005: Per-(contentId, sourceId) in-session reliability record.
+ */
+@Immutable
+data class SourceReliabilityRecord(
+    val successCount: Int = 0,
+    val failureCount: Int = 0,
+    val cooldownUntilMs: Long = 0L,
+    val permanentlyIncompatible: Boolean = false
+)
 
 @Immutable
 data class Episode(
@@ -75,13 +94,22 @@ data class StreamSource(
     val size: String,
     val audio: String,
     val streamUrl: String
-)
+) {
+    val qualityRank: Int
+        get() = when {
+            quality.contains("2160") || quality.contains("4K", ignoreCase = true) -> 4
+            quality.contains("1080") -> 3
+            quality.contains("720") -> 2
+            else -> 1
+        }
+}
 
 @Immutable
 data class MediaItem(
     val id: String,
     val title: String,
     val category: String,
+    val isMovie: Boolean = false,
     val year: Int,
     val rating: String,
     val rottenTomatoes: String,
@@ -92,11 +120,9 @@ data class MediaItem(
     val resumeLabel: String,
     val progress: Float,
     val timeLeft: String,
-    val downloadSize: String,
     val artworkResName: String,
     val artworkUrl: String? = null,
     val inWatchlist: Boolean = false,
-    val isDownloaded: Boolean = false,
     val episodes: List<Episode> = emptyList(),
     val sources: List<StreamSource> = emptyList()
 )
@@ -120,22 +146,33 @@ data class PlayerUiState(
     val isPlaying: Boolean = true,
     val currentSeconds: Int = 2200,
     val totalSeconds: Int = 3250,
-    val activeSourceIndex: Int = 2,
+    val seekable: Boolean = true,
+    val activeSourceIndex: Int = 0,
+    val activeSourceId: String? = null,
     val activeAudioTrack: String = "English · Dolby Atmos",
     val activeSubtitleTrack: String = "English (CC)",
+    val availableAudioTracks: List<String> = LiteStreamCatalog.audioTracks,
+    val availableSubtitleTracks: List<String> = LiteStreamCatalog.subtitleTracks,
     val playbackSpeed: String = "1.0×",
     val aspectRatio: String = "Fit",
     val sleepTimer: String = "Off",
-    val anime4kEnabled: Boolean = false,
     val isLandscapeFullscreen: Boolean = false,
     val isLocked: Boolean = false,
     val isInPipMode: Boolean = false,
     val activeTabIndex: Int = 0, // 0 = Sources, 1 = Episodes
     val showAudioSheet: Boolean = false,
     val showMoreDrawer: Boolean = false,
+    /** CR-007 + R17: Cast hidden in v1 until real Cast integration is wired. */
+    val isCastAvailable: Boolean = false,
     val connectedCastDeviceId: String? = null,
-    val streamError: String? = null
-)
+    /** CR-007: Live Media3 decoder stats; null hides Advanced stats row. */
+    val decoderStats: String? = null,
+    val streamError: String? = null,
+    val sourcesExhausted: Boolean = false
+) {
+    val hasAlternateTracks: Boolean
+        get() = availableAudioTracks.size > 1 || availableSubtitleTracks.size > 1
+}
 
 @Immutable
 data class AppSettingsState(
@@ -143,17 +180,10 @@ data class AppSettingsState(
     val dynamicColor: Boolean = false,
     // Sources
     val stremioAddonEnabled: Boolean = true,
-    val aniyomiRepoEnabled: Boolean = false,
     val jellyfinServerEnabled: Boolean = true,
     val autoUpdateExtensions: Boolean = true,
-    // Telegram (P2)
-    val telegramSignedIn: Boolean = false,
-    val telegramStreamCache: Boolean = true,
-    val telegramParallelChunks: String = "4",
-    // Websites (P2)
-    val webAdBlocker: Boolean = true,
-    val webBlockPopups: Boolean = true,
-    val webDesktopUserAgent: Boolean = false,
+    val preferredProvider: String = "",
+    val providerPriority: List<String> = listOf("Local NAS", "Stremio Add-on", "TorrServer", "HDHub4U"),
     // Video Player
     val doubleTapSeekSec: String = "10s",
     val swipeBrightnessVolume: Boolean = true,
@@ -171,37 +201,19 @@ data class AppSettingsState(
     val subtitleFontSize: String = "Medium",
     val autoSkipIntro: Boolean = true,
     val autoSkipOutro: Boolean = false,
-    // Downloads (P2)
-    val askBeforeDownload: Boolean = true,
-    val downloadWith: String = "ADM",
-    val autoDeleteWatched: String = "Never",
-    val permanentByDefault: Boolean = false,
-    val downloadEpisodeQuality: String = "Best",
-    val concurrentDownloads: String = "2",
-    val saveYtToPhoneGallery: Boolean = true,
-    val showDownloadTips: Boolean = true,
-    val hidePrivateEntry: Boolean = false,
     // Tracking
     val trackingStyle: String = "Classic",
     val traktConnected: Boolean = true,
     val aniListConnected: Boolean = true,
     val malConnected: Boolean = false,
     val autoScrobbleAt80: Boolean = true,
-    // YouTube account (P2)
-    val youtubeSignedIn: Boolean = false,
-    val youtubeSponsorBlock: Boolean = true,
-    val youtubeReturnDislikes: Boolean = true,
     // Notifications
     val notifyNewEpisodes: Boolean = true,
-    val notifyDownloads: Boolean = true,
     val notifyAppUpdates: Boolean = true,
     // Network
     val dohProvider: String = "Cloudflare",
     val proxyEnabled: Boolean = false,
     val forceIpv4: Boolean = false,
-    // Background & battery
-    val batteryUnrestricted: Boolean = true,
-    val wifiOnlyBackgroundSync: Boolean = true,
     // Privacy & security
     val incognitoMode: Boolean = false,
     val appLockBiometric: Boolean = false,
@@ -209,8 +221,8 @@ data class AppSettingsState(
 )
 
 object LiteStreamCatalog {
-    // UX-07 fix: filter chips strictly match real catalog categories (no guaranteed-empty "Series" chip)
-    val filterChips = listOf("All", "Originals", "Movies", "Sci-Fi", "Drama", "Thriller")
+    // CR-003: Pure content-type filters on Home (genres live in Search/Filter)
+    val filterChips = listOf("All", "Movies", "Series")
     val audioTracks = listOf("English · Dolby Atmos", "Hindi · 5.1 Surround", "English · Stereo")
     val subtitleTracks = listOf("English (CC)", "Hindi", "Off")
     val speeds = listOf("0.75×", "1.0×", "1.25×", "1.5×", "2.0×")
@@ -237,6 +249,7 @@ object LiteStreamCatalog {
             id = "morning-show",
             title = "The Morning Show",
             category = "Drama",
+            isMovie = false,
             year = 2026,
             rating = "8.2",
             rottenTomatoes = "84%",
@@ -247,10 +260,8 @@ object LiteStreamCatalog {
             resumeLabel = "Resume S1, E5",
             progress = 0.68f,
             timeLeft = "S1, E5 · 18m left",
-            downloadSize = "4.8 GB",
             artworkResName = "hero_morning",
             inWatchlist = true,
-            isDownloaded = true,
             episodes = listOf(
                 Episode(1, "S1, E1", "In the Dark Night of the Soul", "58m", "A morning news anchor faces a sudden broadcast shake-up.", 1.0f),
                 Episode(2, "S1, E2", "A Seat at the Table", "54m", "Negotiations escalate behind the scenes at UBA.", 1.0f),
@@ -264,6 +275,7 @@ object LiteStreamCatalog {
             id = "widows-bay",
             title = "Widow's Bay",
             category = "Thriller",
+            isMovie = false,
             year = 2026,
             rating = "8.0",
             rottenTomatoes = "89%",
@@ -274,7 +286,6 @@ object LiteStreamCatalog {
             resumeLabel = "Resume S1, E2",
             progress = 0.42f,
             timeLeft = "S1, E2 · 29m left",
-            downloadSize = "3.4 GB",
             artworkResName = "wide_widows",
             inWatchlist = true,
             episodes = listOf(
@@ -287,6 +298,7 @@ object LiteStreamCatalog {
             id = "stick",
             title = "Stick",
             category = "Originals",
+            isMovie = false,
             year = 2026,
             rating = "7.9",
             rottenTomatoes = "91%",
@@ -297,7 +309,6 @@ object LiteStreamCatalog {
             resumeLabel = "Play S1, E1",
             progress = 0.14f,
             timeLeft = "S1, E1 · New Episode",
-            downloadSize = "2.9 GB",
             artworkResName = "wide_stick",
             episodes = listOf(
                 Episode(1, "S1, E1", "Opening Tee", "44m", "A chance driving-range encounter changes everything.", 0.14f),
@@ -309,6 +320,7 @@ object LiteStreamCatalog {
             id = "silo",
             title = "Silo",
             category = "Sci-Fi",
+            isMovie = false,
             year = 2025,
             rating = "8.3",
             rottenTomatoes = "92%",
@@ -319,10 +331,8 @@ object LiteStreamCatalog {
             resumeLabel = "Resume S2, E1",
             progress = 0.25f,
             timeLeft = "S2, E1 · 44m left",
-            downloadSize = "5.1 GB",
             artworkResName = "poster_silo",
             inWatchlist = true,
-            isDownloaded = true,
             episodes = listOf(
                 Episode(1, "S2, E1", "The Engineer", "58m", "Juliette discovers she is not alone beyond the ridge.", 0.25f),
                 Episode(2, "S2, E2", "Order", "55m", "Mechanical prepares for a blackout across the lower levels.", 0f)
@@ -332,7 +342,8 @@ object LiteStreamCatalog {
         MediaItem(
             id = "sugar",
             title = "Sugar",
-            category = "Movies",
+            category = "Drama",
+            isMovie = false,
             year = 2025,
             rating = "7.7",
             rottenTomatoes = "82%",
@@ -343,7 +354,6 @@ object LiteStreamCatalog {
             resumeLabel = "Play S1, E1",
             progress = 0f,
             timeLeft = "S1, E1 · 48m",
-            downloadSize = "3.8 GB",
             artworkResName = "poster_sugar",
             episodes = listOf(
                 Episode(1, "S1, E1", "Olivia", "48m", "Sugar returns from Tokyo to take a high-profile missing person case.", 0f)
@@ -353,7 +363,8 @@ object LiteStreamCatalog {
         MediaItem(
             id = "finch",
             title = "Finch",
-            category = "Movies",
+            category = "Sci-Fi",
+            isMovie = true,
             year = 2024,
             rating = "7.4",
             rottenTomatoes = "76%",
@@ -364,7 +375,6 @@ object LiteStreamCatalog {
             resumeLabel = "Play Movie",
             progress = 0f,
             timeLeft = "1h 55m",
-            downloadSize = "4.2 GB",
             artworkResName = "poster_finch",
             episodes = listOf(
                 Episode(1, "Movie", "Finch (Full Feature)", "115m", "Complete 4K HDR feature presentation.", 0f)

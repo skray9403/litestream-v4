@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,12 +75,12 @@ import com.litestream.app.ui.theme.LiteStreamTokens
 import com.litestream.app.ui.theme.LocalLiteStreamColors
 
 /**
- * Stage 11 Slice 1 — HomeScreen (frozen DESIGN_SPEC.md §2.2):
- * - Coil 3 AsyncImage with tonal fallback brush
- * - All interactive targets >= 48dp (UX-03)
- * - Populated, Loading, EmptySources, EmptyFilter, Error, and Offline states (UX-07)
- * - Zero dead SectionRowHeader chevrons (UX-09)
- * - Fixed typography line heights >= fontSize + 4sp (UX-18)
+ * HomeScreen (updated per CR-003, CR-006, CR-007):
+ * - Compact full-component hero height (290dp within 280–300dp experiment) so Continue Watching
+ *   heading + >=50% of first card remain visible above fold on Pixel 8a (412x915dp)
+ * - Pure content-type filter chips (All, Movies, Series)
+ * - Cast button shown only when real Cast integration is active (CR-007)
+ * - Named cinemaAccent token used exclusively for playback progress bars (CR-006)
  */
 @Composable
 fun HomeScreen(
@@ -87,6 +88,7 @@ fun HomeScreen(
     feedLoadState: FeedLoadState,
     heroIndex: Int,
     selectedFilterChip: String,
+    isCastAvailable: Boolean,
     onHeroIndexChange: (Int) -> Unit,
     onSelectFilterChip: (String) -> Unit,
     onOpenDetail: (String) -> Unit,
@@ -107,12 +109,15 @@ fun HomeScreen(
     LaunchedEffect(compacted) { onScrollCompactChanged(compacted) }
 
     val heroPool = remember(items) {
-        listOf("morning-show", "silo", "sugar").mapNotNull { id -> items.firstOrNull { it.id == id } }
+        listOf("morning-show", "silo", "finch").mapNotNull { id -> items.firstOrNull { it.id == id } }
     }
     val heroItem = heroPool.getOrElse(heroIndex) { items.first() }
     val filteredItems = remember(items, selectedFilterChip) {
-        if (selectedFilterChip == "All") items
-        else items.filter { it.category.equals(selectedFilterChip, ignoreCase = true) }
+        when (selectedFilterChip) {
+            "Movies" -> items.filter { it.isMovie }
+            "Series" -> items.filter { !it.isMovie }
+            else -> items
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -172,12 +177,13 @@ fun HomeScreen(
                 }
             }
 
-            // 1. Feathered Hero Banner
+            // 1. Compact Full-Component Hero Banner (290dp experiment per CR-003)
             item(key = "hero", contentType = "hero") {
                 HeroBanner(
                     item = heroItem,
                     heroIndex = heroIndex,
                     heroCount = heroPool.size,
+                    isCastAvailable = isCastAvailable,
                     onSelectHero = onHeroIndexChange,
                     onPlay = { rect -> onPlayItem(heroItem.id, rect) },
                     onToggleWatchlist = { onToggleWatchlist(heroItem.id) },
@@ -186,10 +192,10 @@ fun HomeScreen(
                 )
             }
 
-            // 2. M3 Filter Chips (with stable key + contentType)
+            // 2. Pure Content-Type Filter Chips (All, Movies, Series)
             item(key = "chips", contentType = "chips") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(
@@ -240,7 +246,7 @@ fun HomeScreen(
                 }
             }
 
-            // 4. All Movies Poster Rail
+            // 4. All Titles Poster Rail
             item(key = "movies_header", contentType = "header") {
                 Spacer(Modifier.height(10.dp))
                 SectionRowHeader(title = stringResource(R.string.section_all_movies))
@@ -292,9 +298,9 @@ fun HomeScreen(
 private fun HomeLoadingSkeleton() {
     val ext = LocalLiteStreamColors.current
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp).statusBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)).background(ext.surfaceContainerHigh))
+        Box(modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(16.dp)).background(ext.surfaceContainerHigh))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(4) {
+            repeat(3) {
                 Box(modifier = Modifier.size(width = 72.dp, height = 34.dp).clip(CircleShape).background(ext.surfaceContainerHigh))
             }
         }
@@ -317,7 +323,7 @@ private fun HomeEmptyStateCard(
     val ext = LocalLiteStreamColors.current
     Surface(
         modifier = modifier.fillMaxWidth().padding(16.dp),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = ext.surfaceContainer,
         border = BorderStroke(1.dp, ext.outlineSubtle)
     ) {
@@ -336,11 +342,15 @@ private fun HomeEmptyStateCard(
     }
 }
 
+/**
+ * CR-003: Full-component hero height = 290dp (280–300dp experiment) including artwork, metadata, and CTA.
+ */
 @Composable
 private fun HeroBanner(
     item: MediaItem,
     heroIndex: Int,
     heroCount: Int,
+    isCastAvailable: Boolean,
     onSelectHero: (Int) -> Unit,
     onPlay: (Rect?) -> Unit,
     onToggleWatchlist: () -> Unit,
@@ -353,7 +363,8 @@ private fun HeroBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(388.dp)
+            .defaultMinSize(minHeight = 290.dp)
+            .height(290.dp)
     ) {
         MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
         Box(
@@ -361,21 +372,20 @@ private fun HeroBanner(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.45f),
-                        0.32f to Color.Transparent,
-                        0.68f to Color.Black.copy(alpha = 0.52f),
-                        0.92f to ext.heroFadeTarget.copy(alpha = 0.90f),
+                        0.0f to Color.Black.copy(alpha = 0.42f),
+                        0.36f to Color.Transparent,
+                        0.68f to Color.Black.copy(alpha = 0.56f),
+                        0.93f to ext.heroFadeTarget.copy(alpha = 0.90f),
                         1.0f to ext.heroFadeTarget
                     )
                 )
         )
 
-        // Top Bar with 48dp hit targets (UX-03) and generic profile initials (UX-16)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -383,16 +393,18 @@ private fun HeroBanner(
                 text = stringResource(R.string.app_name),
                 color = Color.White,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable(onClick = onOpenCast),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = Color.Black.copy(alpha = 0.36f)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Cast, contentDescription = stringResource(R.string.cd_cast), tint = Color.White, modifier = Modifier.size(20.dp))
+                if (isCastAvailable) {
+                    Box(
+                        modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable(onClick = onOpenCast),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = Color.Black.copy(alpha = 0.36f)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Cast, contentDescription = stringResource(R.string.cd_cast), tint = Color.White, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
@@ -409,41 +421,31 @@ private fun HeroBanner(
                 ) {
                     Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = Color.White.copy(alpha = 0.24f)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("LS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("LS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
         }
 
-        // Bottom Hero Content with 48dp CTA & Watchlist & Dot hit targets (UX-03, UX-18)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = item.title,
                 color = Color.White,
-                fontSize = 28.sp,
-                lineHeight = 34.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("★ ${item.rating}", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                Text("🍅 ${item.rottenTomatoes}", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                Text("${item.category} · ${item.qualityBadge}", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-            }
-            Text(
-                text = item.tagline,
-                color = Color.White.copy(alpha = 0.88f),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("★ ${item.rating}", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                Text("${if (item.isMovie) "Movie" else "Series"} · ${item.category} · ${item.qualityBadge}", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall)
+            }
             Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -453,19 +455,19 @@ private fun HeroBanner(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         modifier = Modifier
-                            .height(LiteStreamTokens.HeroCtaHeight)
+                            .defaultMinSize(minHeight = LiteStreamTokens.HeroCtaHeight)
                             .onGloballyPositioned { ctaBounds = it.boundsInRoot() },
                         shape = CircleShape,
                         color = Color.White,
                         onClick = { onPlay(ctaBounds) }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color(0xFF14171F), modifier = Modifier.size(20.dp))
-                            Text(text = item.resumeLabel, color = Color(0xFF14171F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(text = item.resumeLabel, color = Color(0xFF14171F), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Surface(
@@ -484,7 +486,6 @@ private fun HeroBanner(
                         }
                     }
                 }
-                // Hero Carousel Dots wrapped in 48dp touch height (UX-03)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     repeat(heroCount) { idx ->
                         val active = idx == heroIndex
@@ -516,8 +517,7 @@ private fun SectionRowHeader(
     title: String,
     subtitle: String? = null
 ) {
-    // UX-09 fix: removed dead clickable chevron with empty onClick
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         if (subtitle != null) {
             Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -531,6 +531,7 @@ private fun ContinueWatchingCard(
     onClick: () -> Unit,
     onMoreClick: (Rect) -> Unit
 ) {
+    val ext = LocalLiteStreamColors.current
     var moreRect by remember { mutableStateOf(Rect.Zero) }
 
     Column(
@@ -545,7 +546,6 @@ private fun ContinueWatchingCard(
                 .clip(RoundedCornerShape(12.dp))
         ) {
             MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
-            // 48dp hit target wrapping compact 28dp visual pill (UX-03)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -574,13 +574,13 @@ private fun ContinueWatchingCard(
                         .fillMaxWidth(item.progress.coerceIn(0.05f, 1f))
                         .height(3.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(ext.cinemaAccent)
                 )
             }
         }
         Spacer(Modifier.height(6.dp))
         Text(text = item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(text = item.timeLeft, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(text = item.timeLeft, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -610,7 +610,6 @@ private fun PosterCard(
                     .fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.78f))))
             )
-            // 48dp hit target wrapping 28dp visual pill (UX-03)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -628,9 +627,7 @@ private fun PosterCard(
             Text(
                 text = item.title,
                 color = Color.White,
-                fontSize = 14.sp,
-                lineHeight = 19.sp, // UX-18 fix (was 13.sp)
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -650,17 +647,16 @@ private fun PosterCard(
 }
 
 /**
- * Stage 11 Slice 2 — LibraryScreen (frozen DESIGN_SPEC.md §2.3):
- * - Unified local-first Up Next / Watchlist / Downloads with segment-specific Empty states (UX-07)
- * - Adaptive 1-column Compact / 2-column Medium / 3-column Expanded layout
- * - 48dp touch targets & Role.Tab segmented control (UX-03, UX-05)
- * - Root-hosted Cast sheet (UX-10) & progress bar on Up Next items
+ * LibraryScreen (updated per CR-004 & CR-007):
+ * - 2 v1 segments only (Up Next, Watchlist) — Downloads deferred to P2
+ * - Cast button shown only when real Cast integration is active
  */
 @Composable
 fun LibraryScreen(
     items: List<MediaItem>,
     feedLoadState: FeedLoadState,
     selectedSegment: LibrarySegment,
+    isCastAvailable: Boolean,
     onSelectSegment: (LibrarySegment) -> Unit,
     onOpenDetail: (String) -> Unit,
     onOpenContextMenu: (String, Rect) -> Unit,
@@ -687,13 +683,11 @@ fun LibraryScreen(
         when (selectedSegment) {
             LibrarySegment.UP_NEXT -> items.filter { it.progress > 0f }
             LibrarySegment.WATCHLIST -> items.filter { it.inWatchlist }
-            LibrarySegment.DOWNLOADS -> items.filter { it.isDownloaded }
         }
     }
     val segmentLabels = listOf(
         stringResource(R.string.lib_up_next),
-        stringResource(R.string.lib_watchlist),
-        stringResource(R.string.lib_downloads)
+        stringResource(R.string.lib_watchlist)
     )
     val activeSegmentLabel = segmentLabels[LibrarySegment.entries.indexOf(selectedSegment)]
     val profileCd = stringResource(R.string.cd_profile_settings)
@@ -721,14 +715,16 @@ fun LibraryScreen(
                     )
                     if (columns == 1) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(
-                                modifier = Modifier.size(LiteStreamTokens.MinTouchTarget),
-                                shape = CircleShape,
-                                color = ext.surfaceContainer,
-                                onClick = onOpenCast
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Cast, contentDescription = stringResource(R.string.cd_cast), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                            if (isCastAvailable) {
+                                Surface(
+                                    modifier = Modifier.size(LiteStreamTokens.MinTouchTarget),
+                                    shape = CircleShape,
+                                    color = ext.surfaceContainer,
+                                    onClick = onOpenCast
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Outlined.Cast, contentDescription = stringResource(R.string.cd_cast), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                                    }
                                 }
                             }
                             Surface(
@@ -740,7 +736,7 @@ fun LibraryScreen(
                                 onClick = onOpenSettings
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text("LS", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("LS", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -892,15 +888,15 @@ private fun LibraryMediaRow(
                                 .fillMaxWidth(item.progress.coerceIn(0.05f, 1f))
                                 .height(3.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(ext.cinemaAccent)
                         )
                     }
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = if (selectedSegment == LibrarySegment.DOWNLOADS) "${item.downloadSize} · ${item.qualityBadge}" else item.timeLeft,
+                    text = item.timeLeft,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -921,9 +917,6 @@ private fun LibraryMediaRow(
     }
 }
 
-/**
- * Coil 3 AsyncImage with tonal gradient fallback when artworkUrl is null or loading.
- */
 @Composable
 fun MediaArtwork(item: MediaItem, modifier: Modifier = Modifier) {
     Box(modifier = modifier) {

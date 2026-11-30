@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,19 +29,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ClosedCaption
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.HighQuality
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Send
-import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
@@ -96,12 +92,10 @@ private data class HubRowSpec(
 )
 
 /**
- * Stage 11 Slice 6 — SettingsHubScreen (frozen DESIGN_SPEC.md §2.7):
- * - Editable local profile header (replaces hardcoded personal info — UX-16)
- * - Deep search across sub-page titles AND nested settings with Clear button & empty-group hiding (UX-07, UX-13)
- * - ThemeMode selector (System / Light / Dark) + Android 12+ opt-in Dynamic Color
- * - 3 clean groups (Sources & Playback, Sync & System, Optional Extensions P2) wrapped in remember(settings)
- * - Adaptive 2-pane layout on Medium/Expanded (>=600dp)
+ * SettingsHubScreen (updated per CR-004):
+ * - Explicit 8-route v1 Settings graph (Sources, Video player, Video quality, Subtitles, Tracking, Network, Notifications, Privacy)
+ * - Zero deferred P2 routes (Downloads, Telegram, Websites, YouTube, standalone Battery removed completely)
+ * - Editable local profile header, deep search with Clear, ThemeMode + Android 12+ Dynamic Color, adaptive 2-pane
  */
 @Composable
 fun SettingsHubScreen(
@@ -122,7 +116,7 @@ fun SettingsHubScreen(
 
     val coreGroup = remember(settings) {
         listOf(
-            HubRowSpec(SettingsSubpage.SOURCES, Icons.Outlined.Bolt, Color(0xFFB45309), Color(0xFFFEF3C7), "2 repos", "stremio jellyfin lan addons extensions"),
+            HubRowSpec(SettingsSubpage.SOURCES, Icons.Outlined.Bolt, Color(0xFFB45309), Color(0xFFFEF3C7), "2 repos", "stremio jellyfin lan addons extensions preferred provider"),
             HubRowSpec(SettingsSubpage.VIDEO_PLAYER, Icons.Outlined.PlayCircle, Color(0xFF1D4ED8), Color(0xFFDBEAFE), null, "gestures seek hardware hw pip speed"),
             HubRowSpec(SettingsSubpage.VIDEO_QUALITY, Icons.Outlined.HighQuality, Color(0xFF7E22CE), Color(0xFFF3E8FF), settings.preferredWifiQuality, "4k 1080p hevc av1 torrserver wifi mobile"),
             HubRowSpec(SettingsSubpage.SUBTITLES, Icons.Outlined.ClosedCaption, Color(0xFF047857), Color(0xFFD1FAE5), null, "cc captions language font skip intro outro")
@@ -134,17 +128,7 @@ fun SettingsHubScreen(
             HubRowSpec(SettingsSubpage.TRACKING, Icons.Outlined.Sync, Color(0xFF4338CA), Color(0xFFE0E7FF), settings.trackingStyle, "trakt anilist mal scrobble history"),
             HubRowSpec(SettingsSubpage.NETWORK, Icons.Outlined.Wifi, Color(0xFF0F766E), Color(0xFFCCFBF1), settings.dohProvider, "doh dns cloudflare quad9 proxy ipv4"),
             HubRowSpec(SettingsSubpage.NOTIFICATIONS, Icons.Outlined.Notifications, Color(0xFFBE185D), Color(0xFFFCE7F3), null, "alerts episodes updates"),
-            HubRowSpec(SettingsSubpage.BATTERY, Icons.Outlined.BatteryChargingFull, Color(0xFF15803D), Color(0xFFDCFCE7), null, "doze unrestricted background sync"),
             HubRowSpec(SettingsSubpage.PRIVACY, Icons.Outlined.Security, Color(0xFF475569), Color(0xFFE2E8F0), null, "incognito biometric lock recents permissions")
-        )
-    }
-
-    val extensionsGroup = remember(settings) {
-        listOf(
-            HubRowSpec(SettingsSubpage.DOWNLOADS, Icons.Outlined.Download, Color(0xFF0369A1), Color(0xFFE0F2FE), settings.downloadWith, "offline adm auto delete"),
-            HubRowSpec(SettingsSubpage.TELEGRAM, Icons.Outlined.Send, Color(0xFF0369A1), Color(0xFFE0F2FE), null, "channels chunks buffer"),
-            HubRowSpec(SettingsSubpage.WEBSITES, Icons.Outlined.Language, Color(0xFF0F766E), Color(0xFFCCFBF1), null, "adblocker popups user agent"),
-            HubRowSpec(SettingsSubpage.YOUTUBE, Icons.Outlined.SmartDisplay, Color(0xFFB91C1C), Color(0xFFFEE2E2), if (settings.youtubeSignedIn) "On" else "Off", "google sponsorblock dislikes")
         )
     }
 
@@ -158,8 +142,7 @@ fun SettingsHubScreen(
 
     val filteredCore = coreGroup.matchesQuery()
     val filteredSystem = systemGroup.matchesQuery()
-    val filteredExtensions = extensionsGroup.matchesQuery()
-    val hasAnyMatch = filteredCore.isNotEmpty() || filteredSystem.isNotEmpty() || filteredExtensions.isNotEmpty()
+    val hasAnyMatch = filteredCore.isNotEmpty() || filteredSystem.isNotEmpty()
 
     val openTarget: (SettingsSubpage) -> Unit = { page ->
         if (isTwoPane) selectedPanePage = page else onOpenSubpage(page)
@@ -173,7 +156,6 @@ fun SettingsHubScreen(
                     .fillMaxSize()
                     .statusBarsPadding()
             ) {
-                // Editable Local Profile Header (UX-16)
                 item(key = "profile", contentType = "profile") {
                     Row(
                         modifier = Modifier
@@ -196,7 +178,7 @@ fun SettingsHubScreen(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -206,21 +188,20 @@ fun SettingsHubScreen(
                     }
                 }
 
-                // Deep Search Pill with Clear button (UX-13)
                 item(key = "settings_search", contentType = "search") {
                     Surface(
                         shape = CircleShape,
                         color = ext.settingsRowSurface,
-                        shadowElevation = 2.dp,
+                        shadowElevation = 1.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .height(52.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                     ) {
                         Row(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(start = 14.dp, end = 4.dp),
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -251,7 +232,6 @@ fun SettingsHubScreen(
                     }
                 }
 
-                // Appearance (Theme Mode + Android 12+ Dynamic Color)
                 if (q.isEmpty() || "theme dark light system dynamic color".contains(q, true)) {
                     item(key = "appearance", contentType = "appearance") {
                         val count = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 2 else 1
@@ -281,7 +261,7 @@ fun SettingsHubScreen(
                 if (!hasAnyMatch) {
                     item(key = "settings_empty", contentType = "empty") {
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = ext.settingsRowSurface,
                             border = BorderStroke(1.dp, ext.outlineSubtle),
                             modifier = Modifier.fillMaxWidth().padding(16.dp)
@@ -323,25 +303,6 @@ fun SettingsHubScreen(
                             PixelSectionLabel("SYNC & SYSTEM")
                             PixelGroupedColumn(itemCount = filteredSystem.size) { idx, shape ->
                                 val row = filteredSystem[idx]
-                                PixelSettingNavRow(
-                                    title = row.page.title,
-                                    subtitle = row.page.subtitle,
-                                    icon = row.icon,
-                                    iconTint = row.tint,
-                                    iconBg = row.bg,
-                                    badgeText = row.badge,
-                                    shape = shape,
-                                    onClick = { openTarget(row.page) }
-                                )
-                            }
-                        }
-                    }
-
-                    if (filteredExtensions.isNotEmpty()) {
-                        item(key = "grp_ext", contentType = "group") {
-                            PixelSectionLabel("OPTIONAL EXTENSIONS (P2)")
-                            PixelGroupedColumn(itemCount = filteredExtensions.size) { idx, shape ->
-                                val row = filteredExtensions[idx]
                                 PixelSettingNavRow(
                                     title = row.page.title,
                                     subtitle = row.page.subtitle,
@@ -402,12 +363,6 @@ fun SettingsHubScreen(
     }
 }
 
-/**
- * Stage 11 Slice 6 — SettingsSubpageScreen:
- * - Official M3 Switch inside Role.Switch rows (UX-05)
- * - Editable TorrServer URL dialog with validation (UX-16)
- * - Live Android POST_NOTIFICATIONS runtime permission status & system prompt/deep-link (UX-08)
- */
 @Composable
 fun SettingsSubpageScreen(
     page: SettingsSubpage,
@@ -462,34 +417,19 @@ fun SettingsSubpageScreen(
             item(key = "sub_body") {
                 when (page) {
                     SettingsSubpage.SOURCES -> {
-                        PixelSectionLabel("EXTENSIONS & REPOSITORIES")
-                        PixelGroupedColumn(itemCount = 3) { i, shape ->
+                        PixelSectionLabel("EXTENSIONS & PREFERRED PROVIDER")
+                        PixelGroupedColumn(itemCount = 4) { i, shape ->
                             when (i) {
-                                0 -> PixelSwitchRow("Stremio add-ons", "Torrentio, MediaFusion & direct CDN providers", settings.stremioAddonEnabled, shape) { v -> onUpdateSettings { it.copy(stremioAddonEnabled = v) } }
-                                1 -> PixelSwitchRow("Jellyfin / Home server", "Local NAS 4K Remux discovery on LAN", settings.jellyfinServerEnabled, shape) { v -> onUpdateSettings { it.copy(jellyfinServerEnabled = v) } }
+                                0 -> PixelChipGroupRow(
+                                    title = "Preferred source provider",
+                                    subtitle = "Selected first when compatible and not in cooldown",
+                                    options = listOf("Auto", "Local NAS", "Stremio Add-on", "TorrServer", "HDHub4U"),
+                                    selected = settings.preferredProvider.ifBlank { "Auto" },
+                                    shape = shape
+                                ) { v -> onUpdateSettings { it.copy(preferredProvider = if (v == "Auto") "" else v) } }
+                                1 -> PixelSwitchRow("Stremio add-ons", "Torrentio, MediaFusion & direct CDN providers", settings.stremioAddonEnabled, shape) { v -> onUpdateSettings { it.copy(stremioAddonEnabled = v) } }
+                                2 -> PixelSwitchRow("Jellyfin / Home server", "Local NAS 4K Remux discovery on LAN", settings.jellyfinServerEnabled, shape) { v -> onUpdateSettings { it.copy(jellyfinServerEnabled = v) } }
                                 else -> PixelSwitchRow("Auto-update extensions", "Check for source patches on Wi-Fi", settings.autoUpdateExtensions, shape) { v -> onUpdateSettings { it.copy(autoUpdateExtensions = v) } }
-                            }
-                        }
-                    }
-
-                    SettingsSubpage.TELEGRAM -> {
-                        PixelSectionLabel("TELEGRAM STREAMING (P2)")
-                        PixelGroupedColumn(itemCount = 3) { i, shape ->
-                            when (i) {
-                                0 -> PixelSwitchRow("Link Telegram account", if (settings.telegramSignedIn) "Connected to private chats" else "Sign in to stream private channels", settings.telegramSignedIn, shape) { v -> onUpdateSettings { it.copy(telegramSignedIn = v) } }
-                                1 -> PixelSwitchRow("Stream buffer cache", "Cache active chunks for smoother seeking", settings.telegramStreamCache, shape) { v -> onUpdateSettings { it.copy(telegramStreamCache = v) } }
-                                else -> PixelChipGroupRow("Parallel download chunks", "Higher values speed up 4K Telegram streams", listOf("2", "4", "8"), settings.telegramParallelChunks, shape) { v -> onUpdateSettings { it.copy(telegramParallelChunks = v) } }
-                            }
-                        }
-                    }
-
-                    SettingsSubpage.WEBSITES -> {
-                        PixelSectionLabel("BUILT-IN WEB EXTRACTOR (P2)")
-                        PixelGroupedColumn(itemCount = 3) { i, shape ->
-                            when (i) {
-                                0 -> PixelSwitchRow("Ad-blocker", "Strip video ads and tracker scripts automatically", settings.webAdBlocker, shape) { v -> onUpdateSettings { it.copy(webAdBlocker = v) } }
-                                1 -> PixelSwitchRow("Block pop-ups & redirects", "Prevent malicious tabs when tapping Play", settings.webBlockPopups, shape) { v -> onUpdateSettings { it.copy(webBlockPopups = v) } }
-                                else -> PixelSwitchRow("Desktop user-agent", "Request desktop stream players when mobile fails", settings.webDesktopUserAgent, shape) { v -> onUpdateSettings { it.copy(webDesktopUserAgent = v) } }
                             }
                         }
                     }
@@ -535,22 +475,6 @@ fun SettingsSubpageScreen(
                         }
                     }
 
-                    SettingsSubpage.DOWNLOADS -> {
-                        PixelSectionLabel("DOWNLOADS & LIBRARY (P2)")
-                        PixelGroupedColumn(itemCount = 8) { i, shape ->
-                            when (i) {
-                                0 -> PixelSwitchRow("Ask before each download", "Shows where it's saved and lets you pick Permanent or Offline", settings.askBeforeDownload, shape) { v -> onUpdateSettings { it.copy(askBeforeDownload = v) } }
-                                1 -> PixelChipGroupRow("Download with", "Send single videos to another app. Whole seasons always use built-in.", listOf("Built-in", "ADM", "Ask each time"), settings.downloadWith, shape) { v -> onUpdateSettings { it.copy(downloadWith = v) } }
-                                2 -> PixelChipGroupRow("Auto-delete watched downloads", "Offline copies are removed after finishing. Permanent ones stay.", listOf("Never", "1 day", "3 days", "7 days", "14 days", "30 days"), settings.autoDeleteWatched, shape) { v -> onUpdateSettings { it.copy(autoDeleteWatched = v) } }
-                                3 -> PixelSwitchRow("Permanent by default", "New episode downloads skip the auto-delete timer", settings.permanentByDefault, shape) { v -> onUpdateSettings { it.copy(permanentByDefault = v) } }
-                                4 -> PixelChipGroupRow("Episode quality", "Highest quality to save offline", listOf("Best", "1080p", "720p", "480p", "360p"), settings.downloadEpisodeQuality, shape) { v -> onUpdateSettings { it.copy(downloadEpisodeQuality = v) } }
-                                5 -> PixelChipGroupRow("Downloads at once", "Never more than one per extension, so sites don't block you", listOf("1", "2", "3"), settings.concurrentDownloads, shape) { v -> onUpdateSettings { it.copy(concurrentDownloads = v) } }
-                                6 -> PixelSwitchRow("Save link downloads to phone", "Visible in Movies/LiteStream and gallery", settings.saveYtToPhoneGallery, shape) { v -> onUpdateSettings { it.copy(saveYtToPhoneGallery = v) } }
-                                else -> PixelSwitchRow("Hide the Private entry", "Hide the lock icon at the top of Downloads", settings.hidePrivateEntry, shape) { v -> onUpdateSettings { it.copy(hidePrivateEntry = v) } }
-                            }
-                        }
-                    }
-
                     SettingsSubpage.TRACKING -> {
                         PixelSectionLabel("WATCH HISTORY SYNC")
                         PixelGroupedColumn(itemCount = 5) { i, shape ->
@@ -564,23 +488,11 @@ fun SettingsSubpageScreen(
                         }
                     }
 
-                    SettingsSubpage.YOUTUBE -> {
-                        PixelSectionLabel("YOUTUBE INTEGRATION (P2)")
-                        PixelGroupedColumn(itemCount = 3) { i, shape ->
-                            when (i) {
-                                0 -> PixelSwitchRow("Google sign-in", if (settings.youtubeSignedIn) "Signed in for subscriptions & playlists" else "Anonymous playback enabled", settings.youtubeSignedIn, shape) { v -> onUpdateSettings { it.copy(youtubeSignedIn = v) } }
-                                1 -> PixelSwitchRow("SponsorBlock", "Skip sponsor segments and self-promotions", settings.youtubeSponsorBlock, shape) { v -> onUpdateSettings { it.copy(youtubeSponsorBlock = v) } }
-                                else -> PixelSwitchRow("Return YouTube Dislikes", "Show community dislike counts", settings.youtubeReturnDislikes, shape) { v -> onUpdateSettings { it.copy(youtubeReturnDislikes = v) } }
-                            }
-                        }
-                    }
-
                     SettingsSubpage.NOTIFICATIONS -> {
                         PixelSectionLabel("ALERT CHANNELS")
-                        PixelGroupedColumn(itemCount = 3) { i, shape ->
+                        PixelGroupedColumn(itemCount = 2) { i, shape ->
                             when (i) {
                                 0 -> PixelSwitchRow("New episodes", "Notify when tracked shows air new episodes", settings.notifyNewEpisodes, shape) { v -> onUpdateSettings { it.copy(notifyNewEpisodes = v) } }
-                                1 -> PixelSwitchRow("Download progress", "Persistent progress and completion alerts", settings.notifyDownloads, shape) { v -> onUpdateSettings { it.copy(notifyDownloads = v) } }
                                 else -> PixelSwitchRow("Extension & app updates", "Notify when new builds are available", settings.notifyAppUpdates, shape) { v -> onUpdateSettings { it.copy(notifyAppUpdates = v) } }
                             }
                         }
@@ -597,16 +509,6 @@ fun SettingsSubpageScreen(
                         }
                     }
 
-                    SettingsSubpage.BATTERY -> {
-                        PixelSectionLabel("BACKGROUND EXECUTION")
-                        PixelGroupedColumn(itemCount = 2) { i, shape ->
-                            when (i) {
-                                0 -> PixelSwitchRow("Unrestricted battery usage", "Prevent Android Doze from killing active sync", settings.batteryUnrestricted, shape) { v -> onUpdateSettings { it.copy(batteryUnrestricted = v) } }
-                                else -> PixelSwitchRow("Wi-Fi only background sync", "Defer library & extension updates until on Wi-Fi", settings.wifiOnlyBackgroundSync, shape) { v -> onUpdateSettings { it.copy(wifiOnlyBackgroundSync = v) } }
-                            }
-                        }
-                    }
-
                     SettingsSubpage.PRIVACY -> {
                         PixelSectionLabel("INCOGNITO & APP LOCK")
                         PixelGroupedColumn(itemCount = 3) { i, shape ->
@@ -616,7 +518,6 @@ fun SettingsSubpageScreen(
                                 else -> PixelSwitchRow("Hide in Recents", "Blur app preview in Android multitasking switcher", settings.hideInRecents, shape) { v -> onUpdateSettings { it.copy(hideInRecents = v) } }
                             }
                         }
-                        // UX-08 fix: Live Android runtime permission query for declared permissions only
                         PixelSectionLabel("ANDROID PERMISSIONS")
                         PixelGroupedColumn(itemCount = 1) { _, shape ->
                             PixelSettingNavRow(

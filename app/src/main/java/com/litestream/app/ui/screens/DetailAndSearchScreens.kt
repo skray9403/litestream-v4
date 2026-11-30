@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,14 +28,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.litestream.app.R
 import com.litestream.app.model.Episode
 import com.litestream.app.model.FeedLoadState
@@ -69,21 +66,18 @@ import com.litestream.app.ui.theme.LocalLiteStreamColors
 import kotlin.math.roundToInt
 
 /**
- * Stage 11 Slice 3 — ShowDetailScreen (frozen DESIGN_SPEC.md §2.4):
+ * ShowDetailScreen (updated per CR-004 & CR-005):
+ * - Single dominant primary Play/Resume CTA using deterministic auto-source selection (CR-005)
+ * - Explicitly labeled secondary "Sources" tonal button (CR-005)
+ * - Zero deferred P2 Download buttons or menu entries (CR-004)
  * - Adaptive 1-pane Compact (<600dp) and 2-pane Medium/Expanded (>=600dp, 42%/58%)
- * - Stable 48dp Split Play button with distinct dropdown actions (UX-03, UX-09)
- * - Per-episode progress bar & watched indicator (UX-17)
- * - 48dp episode-scoped context menu trigger (UX-03, UX-09)
- * - Explicit empty-episodes state (UX-07)
  */
 @Composable
 fun ShowDetailScreen(
     item: MediaItem,
     onPlayEpisode: (Int, Rect?) -> Unit,
-    onPlayFromBeginning: (Rect?) -> Unit,
-    onPlayBestSource: (Rect?) -> Unit,
+    onChooseSources: (Rect?) -> Unit,
     onToggleWatchlist: () -> Unit,
-    onDownload: (String) -> Unit,
     onOpenEpisodeContextMenu: (Int, Rect) -> Unit
 ) {
     val isTwoPane = LocalConfiguration.current.screenWidthDp >= 600
@@ -108,10 +102,8 @@ fun ShowDetailScreen(
                 DetailActionRow(
                     item = item,
                     onPlayPrimary = { origin -> onPlayEpisode(0, origin) },
-                    onPlayFromBeginning = onPlayFromBeginning,
-                    onPlayBestSource = onPlayBestSource,
-                    onToggleWatchlist = onToggleWatchlist,
-                    onDownload = onDownload
+                    onChooseSources = onChooseSources,
+                    onToggleWatchlist = onToggleWatchlist
                 )
                 Text(
                     text = item.synopsis,
@@ -128,7 +120,7 @@ fun ShowDetailScreen(
             ) {
                 item(key = "ep_hdr", contentType = "header") {
                     Text(
-                        text = "Episodes (${item.episodes.size})",
+                        text = if (item.isMovie) "Feature Presentation" else "Episodes (${item.episodes.size})",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(vertical = 4.dp)
@@ -161,10 +153,8 @@ fun ShowDetailScreen(
                 DetailActionRow(
                     item = item,
                     onPlayPrimary = { origin -> onPlayEpisode(0, origin) },
-                    onPlayFromBeginning = onPlayFromBeginning,
-                    onPlayBestSource = onPlayBestSource,
+                    onChooseSources = onChooseSources,
                     onToggleWatchlist = onToggleWatchlist,
-                    onDownload = onDownload,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
@@ -176,7 +166,7 @@ fun ShowDetailScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
                 Text(
-                    text = "Episodes (${item.episodes.size})",
+                    text = if (item.isMovie) "Feature Presentation" else "Episodes (${item.episodes.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -207,7 +197,7 @@ private fun DetailBackdropHeader(item: MediaItem, rounded: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (rounded) 220.dp else 250.dp)
+            .height(if (rounded) 220.dp else 244.dp)
             .clip(shape)
     ) {
         MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
@@ -234,8 +224,9 @@ private fun DetailBackdropHeader(item: MediaItem, rounded: Boolean) {
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            val typeLabel = if (item.isMovie) "Movie" else "Series"
             Text(
-                text = "${item.year} · ${item.category} · ${item.maturity} · ${item.qualityBadge} · ★ ${item.rating}",
+                text = "$typeLabel · ${item.year} · ${item.category} · ${item.maturity} · ${item.qualityBadge} · ★ ${item.rating}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -243,83 +234,63 @@ private fun DetailBackdropHeader(item: MediaItem, rounded: Boolean) {
     }
 }
 
+/**
+ * CR-005 & CR-004: Dominant primary Play/Resume CTA (auto-source) + explicit "Sources" secondary CTA + Watchlist.
+ * Zero Download button (deferred P2).
+ */
 @Composable
 private fun DetailActionRow(
     item: MediaItem,
     onPlayPrimary: (Rect?) -> Unit,
-    onPlayFromBeginning: (Rect?) -> Unit,
-    onPlayBestSource: (Rect?) -> Unit,
+    onChooseSources: (Rect?) -> Unit,
     onToggleWatchlist: () -> Unit,
-    onDownload: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = LocalLiteStreamColors.current
-    var splitMenuOpen by remember { mutableStateOf(false) }
-    var splitOrigin by remember { mutableStateOf<Rect?>(null) }
+    var playOrigin by remember { mutableStateOf<Rect?>(null) }
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
+        Button(
+            onClick = { onPlayPrimary(playOrigin) },
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             modifier = Modifier
                 .weight(1f)
-                .onGloballyPositioned { splitOrigin = it.boundsInRoot() },
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .defaultMinSize(minHeight = LiteStreamTokens.DetailButtonHeight)
+                .onGloballyPositioned { playOrigin = it.boundsInRoot() }
         ) {
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(LiteStreamTokens.DetailSplitButtonHeight),
-                shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 4.dp, bottomEnd = 4.dp),
-                color = MaterialTheme.colorScheme.primary,
-                onClick = { onPlayPrimary(splitOrigin) }
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-                ) {
-                    Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = item.resumeLabel,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-            Box {
-                Surface(
-                    modifier = Modifier.size(LiteStreamTokens.DetailSplitButtonHeight),
-                    shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 24.dp, bottomEnd = 24.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    onClick = { splitMenuOpen = true }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Playback options", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
-                    }
-                }
-                DropdownMenu(expanded = splitMenuOpen, onDismissRequest = { splitMenuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Play from beginning (00:00)", style = MaterialTheme.typography.bodyMedium) },
-                        onClick = { splitMenuOpen = false; onPlayFromBeginning(splitOrigin) }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Play 4K HDR Direct CDN", style = MaterialTheme.typography.bodyMedium) },
-                        onClick = { splitMenuOpen = false; onPlayBestSource(splitOrigin) }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Download Season (${item.downloadSize})", style = MaterialTheme.typography.bodyMedium) },
-                        onClick = { splitMenuOpen = false; onDownload("Season 4K") }
-                    )
-                }
-            }
+            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(
+                text = item.resumeLabel,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        FilledTonalButton(
+            onClick = { onChooseSources(playOrigin) },
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.defaultMinSize(minHeight = LiteStreamTokens.DetailButtonHeight)
+        ) {
+            Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(
+                text = stringResource(R.string.action_choose_sources),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1
+            )
         }
 
         Surface(
-            modifier = Modifier.size(LiteStreamTokens.DetailSplitButtonHeight),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(LiteStreamTokens.DetailButtonHeight),
+            shape = CircleShape,
             color = if (item.inWatchlist) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainerHigh,
             onClick = onToggleWatchlist
         ) {
@@ -330,17 +301,6 @@ private fun DetailActionRow(
                     tint = if (item.inWatchlist) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
-            }
-        }
-
-        Surface(
-            modifier = Modifier.size(LiteStreamTokens.DetailSplitButtonHeight),
-            shape = RoundedCornerShape(12.dp),
-            color = ext.surfaceContainerHigh,
-            onClick = { onDownload("4K HDR") }
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Download, contentDescription = "Download", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -387,7 +347,7 @@ private fun DetailEpisodeRow(
                     Text(
                         text = episode.number.toString(),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -396,14 +356,14 @@ private fun DetailEpisodeRow(
                 Text(
                     text = "${episode.code} · ${episode.title}",
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${episode.duration}$statusSuffix · ${episode.synopsis}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (episode.progress > 0f) {
@@ -420,7 +380,7 @@ private fun DetailEpisodeRow(
                                 .fillMaxWidth(episode.progress.coerceIn(0.05f, 1f))
                                 .height(3.dp)
                                 .clip(CircleShape)
-                                .background(ext.accent)
+                                .background(ext.cinemaAccent)
                         )
                     }
                 }
@@ -457,13 +417,6 @@ private fun DetailEmptyEpisodesCard() {
     }
 }
 
-/**
- * Stage 11 Slice 5 — SearchScreen (frozen DESIGN_SPEC.md §2.6):
- * - Adaptive 1-column Compact / 2-column Medium / 3-column Expanded results
- * - Explicit zero-results Empty State with Clear Search CTA (UX-07)
- * - Offline banner when searching local cached items only
- * - 48dp touch targets on result overflow triggers (UX-03) and Coil 3 MediaArtwork
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
@@ -597,7 +550,7 @@ fun SearchScreen(
                                     MediaArtwork(item = media, modifier = Modifier.fillMaxSize())
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = media.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(text = media.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         text = "${media.year} · ${media.category} · ${media.qualityBadge}",
                                         style = MaterialTheme.typography.bodySmall,

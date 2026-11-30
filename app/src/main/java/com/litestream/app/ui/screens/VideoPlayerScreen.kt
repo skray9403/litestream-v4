@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,22 +35,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AspectRatio
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FastRewind
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.ScreenRotation
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Speed
@@ -74,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,10 +85,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as Media3Item
@@ -97,22 +102,23 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import com.litestream.app.R
-import com.litestream.app.model.LiteStreamCatalog
 import com.litestream.app.model.MediaItem
 import com.litestream.app.model.PlayerUiState
+import com.litestream.app.model.StreamErrorType
 import com.litestream.app.ui.components.ConnectedSegmentedBar
 import com.litestream.app.ui.theme.LiteStreamTokens
 import com.litestream.app.ui.theme.LocalLiteStreamColors
 import kotlinx.coroutines.delay
 
 /**
- * Stage 11 Slice 4 — VideoPlayerScreen (frozen DESIGN_SPEC.md §2.5 & DEC-003):
- * - Real Media3 ExoPlayer + pure-Compose PlayerSurface (SURFACE_TYPE_TEXTURE_VIEW guard on API <= 30)
- * - Portrait Action Pill Strip (Cast, Audio & CC, Settings — 48dp tall) below title (DEC-003)
- * - Auto-hiding 20:9 Landscape overlay (3.5s) with decoupled Skip Intro pill (UX-14, Findroid #833)
- * - Inline stream error & 1-tap source failover (UX-01, EC-05)
- * - Vertically scrollable MoreDrawer with portrait bottom dock clearance (UX-14)
- * - Clean PiP overlay suppression (PRD F6) and Expanded 2-pane layout (>=840dp)
+ * VideoPlayerScreen (updated per CR-002, CR-005, CR-006, CR-007):
+ * - CR-002: Preserves dedicated transport controls on >=600dp when root navigation uses NavigationRail/Drawer
+ * - CR-005: Records real playback start for reliability, classifies recoverable vs. permanent errors,
+ *   guards seekability on position recovery, and surfaces clean exhausted state
+ * - CR-006: Uses named cinemaAccent token for scrubber
+ * - CR-007: Hides Cast when unavailable; disables Audio & CC when single-track; renames Settings to
+ *   More ("More playback options"); groups MoreDrawer into Playback, Video & Display, and conditional
+ *   Advanced (live decoder stats only); removes P2 Anime4K
  */
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
@@ -138,24 +144,26 @@ fun VideoPlayerScreen(
     onCycleSpeed: () -> Unit,
     onCycleAspect: () -> Unit,
     onCycleSleepTimer: () -> Unit,
-    onToggleAnime4k: () -> Unit,
     onEnterPip: () -> Unit,
     onShowVideoDetails: () -> Unit,
-    onStreamError: (String) -> Unit,
+    onPlaybackStarted: (String, String) -> Unit,
+    onDecoderStatsChanged: (String?) -> Unit,
+    onStreamError: (String, StreamErrorType) -> Unit,
     onFailoverNextSource: () -> Unit,
     onRetrySource: () -> Unit,
     onConfigureSources: () -> Unit
 ) {
     val ext = LocalLiteStreamColors.current
     val context = LocalContext.current
-    val isExpanded = LocalConfiguration.current.screenWidthDp >= 840 && !playerState.isLandscapeFullscreen
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val isWideWindow = screenWidthDp >= 600
+    val isExpanded = screenWidthDp >= 840 && !playerState.isLandscapeFullscreen
     val activeSource = item.sources.getOrNull(playerState.activeSourceIndex) ?: item.sources.firstOrNull()
     val activeEpisode = item.episodes.getOrNull(episodeIndex)
 
     var isBuffering by remember { mutableStateOf(false) }
     var landscapeControlsVisible by remember { mutableStateOf(true) }
 
-    // Real Media3 ExoPlayer with automatic audio focus handling (EC-03)
     val exoPlayer = remember(context) {
         ExoPlayer.Builder(context)
             .setAudioAttributes(
@@ -163,35 +171,63 @@ fun VideoPlayerScreen(
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                     .build(),
-                /* handleAudioFocus = */ true
+                true
             )
             .build()
     }
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(exoPlayer, item.id, activeSource?.id) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY) {
+                    val fmt = exoPlayer.videoFormat
+                    if (fmt != null) {
+                        val codec = fmt.sampleMimeType?.substringAfter("/")?.uppercase() ?: "VIDEO"
+                        val fps = if (fmt.frameRate > 0f) " · ${fmt.frameRate.toInt()}fps" else ""
+                        onDecoderStatsChanged("${fmt.width}×${fmt.height} · $codec$fps")
+                    } else {
+                        onDecoderStatsChanged(null)
+                    }
+                }
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && activeSource != null) {
+                    // CR-005: Record reliability success only on genuine playback start
+                    onPlaybackStarted(item.id, activeSource.id)
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
-                onStreamError(error.errorCodeName)
+                val errorType = when (error.errorCode) {
+                    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                    PlaybackException.ERROR_CODE_DECODING_FAILED,
+                    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED -> StreamErrorType.PERMANENT
+                    else -> StreamErrorType.RECOVERABLE
+                }
+                onStreamError(error.errorCodeName, errorType)
             }
         }
         exoPlayer.addListener(listener)
         onDispose {
             exoPlayer.removeListener(listener)
-            exoPlayer.release()
         }
     }
 
-    // Bind active stream URL when source changes (preserving position)
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
+    }
+
     LaunchedEffect(activeSource?.streamUrl) {
         val url = activeSource?.streamUrl ?: return@LaunchedEffect
         val resumeMs = playerState.currentSeconds * 1000L
         exoPlayer.setMediaItem(Media3Item.fromUri(url))
         exoPlayer.prepare()
-        if (resumeMs > 0L) exoPlayer.seekTo(resumeMs)
+        if (playerState.seekable && resumeMs > 0L) exoPlayer.seekTo(resumeMs)
         exoPlayer.playWhenReady = playerState.isPlaying
     }
 
@@ -204,7 +240,6 @@ fun VideoPlayerScreen(
         exoPlayer.playbackParameters = PlaybackParameters(speedVal)
     }
 
-    // Auto-hide 20:9 landscape controls after 3.5s while playing (UX-14)
     LaunchedEffect(playerState.isLandscapeFullscreen, landscapeControlsVisible, playerState.isPlaying, playerState.isLocked) {
         if (playerState.isLandscapeFullscreen && landscapeControlsVisible && playerState.isPlaying && !playerState.isLocked) {
             delay(3500L)
@@ -218,7 +253,6 @@ fun VideoPlayerScreen(
         SURFACE_TYPE_SURFACE_VIEW
     }
 
-    // PiP mode: 100% clean PlayerSurface with zero Compose overlays (PRD F6)
     if (playerState.isInPipMode) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
@@ -226,6 +260,9 @@ fun VideoPlayerScreen(
         }
         return
     }
+
+    val moreOptionsCd = stringResource(R.string.cd_more_playback_options)
+    val audioUnavailableCd = stringResource(R.string.cd_audio_subtitles_unavailable)
 
     val videoSurfaceBlock: @Composable (Modifier) -> Unit = { boxMod ->
         Box(
@@ -253,7 +290,6 @@ fun VideoPlayerScreen(
                     )
             )
 
-            // Buffering indicator
             if (isBuffering && playerState.streamError == null) {
                 CircularProgressIndicator(
                     color = Color.White,
@@ -261,7 +297,6 @@ fun VideoPlayerScreen(
                 )
             }
 
-            // Inline Stream Error & 1-Tap Source Failover (UX-01, EC-05)
             if (playerState.streamError != null) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -275,13 +310,15 @@ fun VideoPlayerScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Stream unavailable (${playerState.streamError})",
+                            text = if (playerState.sourcesExhausted) "All sources unavailable" else "Stream unavailable (${playerState.streamError})",
                             style = MaterialTheme.typography.titleSmall,
                             color = Color.White
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onFailoverNextSource) {
-                                Text("Try Next Source")
+                            if (!playerState.sourcesExhausted) {
+                                Button(onClick = onFailoverNextSource) {
+                                    Text("Try Next Source")
+                                }
                             }
                             OutlinedButton(onClick = onRetrySource) {
                                 Text(stringResource(R.string.action_retry), color = Color.White)
@@ -291,7 +328,6 @@ fun VideoPlayerScreen(
                 }
             }
 
-            // Decoupled Skip Intro pill — independent of landscape control auto-hide (Findroid #833)
             if (!playerState.isLocked && playerState.streamError == null) {
                 Surface(
                     shape = CircleShape,
@@ -311,7 +347,6 @@ fun VideoPlayerScreen(
                 }
             }
 
-            // Landscape-ONLY Auto-Hiding Top & Center Transport Controls (all >= 48dp targets)
             if (playerState.isLandscapeFullscreen && !playerState.isLocked && landscapeControlsVisible) {
                 Row(
                     modifier = Modifier
@@ -329,7 +364,7 @@ fun VideoPlayerScreen(
                             Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_exit_fullscreen), tint = Color.White, modifier = Modifier.size(24.dp))
                         }
                         Column {
-                            Text(item.title, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(item.title, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             if (activeSource != null) {
                                 Text(
                                     "${activeSource.provider} · Source ${playerState.activeSourceIndex + 1}/${item.sources.size} · ${activeSource.quality}",
@@ -340,14 +375,28 @@ fun VideoPlayerScreen(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable(onClick = onOpenCastSheet), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Cast, contentDescription = stringResource(R.string.cd_cast), tint = Color.White, modifier = Modifier.size(22.dp))
+                        if (playerState.isCastAvailable) {
+                            Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable(onClick = onOpenCastSheet), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Cast, contentDescription = stringResource(R.string.cd_cast), tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
                         }
-                        Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable(onClick = onOpenAudioSheet), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.ClosedCaption, contentDescription = stringResource(R.string.cd_audio_subtitles), tint = Color.White, modifier = Modifier.size(22.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(LiteStreamTokens.MinTouchTarget)
+                                .clip(CircleShape)
+                                .alpha(if (playerState.hasAlternateTracks) 1f else 0.4f)
+                                .clickable(enabled = playerState.hasAlternateTracks, onClick = onOpenAudioSheet),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Outlined.ClosedCaption,
+                                contentDescription = if (playerState.hasAlternateTracks) stringResource(R.string.cd_audio_subtitles) else audioUnavailableCd,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                         Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable(onClick = onToggleMoreDrawer), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_player_settings), tint = Color.White, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Outlined.MoreHoriz, contentDescription = moreOptionsCd, tint = Color.White, modifier = Modifier.size(22.dp))
                         }
                     }
                 }
@@ -376,19 +425,18 @@ fun VideoPlayerScreen(
                 }
             }
 
-            // Locked Controls Pill (48dp height)
             if (playerState.isLocked) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 18.dp)
-                        .height(LiteStreamTokens.MinTouchTarget),
+                        .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget),
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.74f),
                     onClick = { onSetLocked(false) }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 18.dp),
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -412,36 +460,55 @@ fun VideoPlayerScreen(
                             text = "${formatTime(playerState.currentSeconds)} / ${formatTime(playerState.totalSeconds)}",
                             color = Color.White,
                             style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(LiteStreamTokens.MinTouchTarget)
-                                .clip(CircleShape)
-                                .clickable {
-                                    landscapeControlsVisible = true
-                                    onSetLandscape(!playerState.isLandscapeFullscreen)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (playerState.isLandscapeFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                                contentDescription = stringResource(R.string.cd_fullscreen),
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // CR-002: Preserve inline transport controls on >=600dp when bottom dock is replaced by rail/drawer
+                            if (isWideWindow && !playerState.isLandscapeFullscreen) {
+                                Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable { onSeekBy(-10) }, contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.FastRewind, contentDescription = stringResource(R.string.cd_rewind_10), tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                                Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable(onClick = onTogglePlayPause), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (playerState.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                        contentDescription = stringResource(if (playerState.isPlaying) R.string.cd_pause else R.string.cd_play),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable { onSeekBy(10) }, contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.FastForward, contentDescription = stringResource(R.string.cd_forward_10), tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(LiteStreamTokens.MinTouchTarget)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        landscapeControlsVisible = true
+                                        onSetLandscape(!playerState.isLandscapeFullscreen)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (playerState.isLandscapeFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                                    contentDescription = stringResource(R.string.cd_fullscreen),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                     Slider(
                         value = playerState.currentSeconds.toFloat(),
                         onValueChange = {
                             onSeekTo(it.toInt())
-                            exoPlayer.seekTo(it.toLong() * 1000L)
+                            if (playerState.seekable) exoPlayer.seekTo(it.toLong() * 1000L)
                         },
-                        valueRange = 0f..playerState.totalSeconds.toFloat(),
+                        valueRange = 0f..playerState.totalSeconds.toFloat().coerceAtLeast(1f),
                         colors = SliderDefaults.colors(
-                            thumbColor = ext.scrubberAccent,
-                            activeTrackColor = ext.scrubberAccent,
+                            thumbColor = ext.cinemaAccent,
+                            activeTrackColor = ext.cinemaAccent,
                             inactiveTrackColor = Color.White.copy(alpha = 0.28f)
                         ),
                         modifier = Modifier.fillMaxWidth()
@@ -468,29 +535,38 @@ fun VideoPlayerScreen(
                     )
                 }
 
-                // DEC-003: Approved 48dp Portrait Action Pill Strip (Cast, Audio & CC, Settings)
+                // DEC-003 + CR-007: Quick Action Pill Strip (Cast shown only when real integration active;
+                // Audio & CC disabled when single-track; More labeled "More playback options")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    PlayerActionPill(
-                        icon = Icons.Outlined.Cast,
-                        label = stringResource(R.string.player_action_cast),
-                        active = playerState.connectedCastDeviceId != null,
-                        onClick = onOpenCastSheet,
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (playerState.isCastAvailable) {
+                        PlayerActionPill(
+                            icon = Icons.Outlined.Cast,
+                            label = stringResource(R.string.player_action_cast),
+                            contentDesc = stringResource(R.string.cd_cast),
+                            active = playerState.connectedCastDeviceId != null,
+                            enabled = true,
+                            onClick = onOpenCastSheet,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     PlayerActionPill(
                         icon = Icons.Outlined.ClosedCaption,
                         label = stringResource(R.string.player_action_audio_cc),
-                        active = playerState.activeSubtitleTrack != "Off",
+                        contentDesc = if (playerState.hasAlternateTracks) stringResource(R.string.cd_audio_subtitles) else audioUnavailableCd,
+                        active = playerState.hasAlternateTracks && playerState.activeSubtitleTrack != "Off",
+                        enabled = playerState.hasAlternateTracks,
                         onClick = onOpenAudioSheet,
                         modifier = Modifier.weight(1f)
                     )
                     PlayerActionPill(
-                        icon = Icons.Outlined.Settings,
-                        label = stringResource(R.string.player_action_settings),
+                        icon = Icons.Outlined.MoreHoriz,
+                        label = stringResource(R.string.player_action_more),
+                        contentDesc = moreOptionsCd,
                         active = playerState.showMoreDrawer,
+                        enabled = true,
                         onClick = onToggleMoreDrawer,
                         modifier = Modifier.weight(1f)
                     )
@@ -504,7 +580,7 @@ fun VideoPlayerScreen(
             }
 
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (isExpanded) 24.dp else 104.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (isWideWindow) 24.dp else 104.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
@@ -555,11 +631,11 @@ fun VideoPlayerScreen(
                                             text = src.name,
                                             style = MaterialTheme.typography.titleSmall,
                                             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${src.quality} · ${src.codec} · ${src.size} · ${src.audio}",
+                                            text = "${src.provider} · ${src.quality} · ${src.codec} · ${src.size} · ${src.audio}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -583,10 +659,10 @@ fun VideoPlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("${ep.number}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ext.accent)
+                                Text("${ep.number}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ext.accent)
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${ep.code} · ${ep.title}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${ep.duration} · ${ep.synopsis}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${ep.code} · ${ep.title}", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text("${ep.duration} · ${ep.synopsis}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -618,7 +694,7 @@ fun VideoPlayerScreen(
             }
         }
 
-        // Scrollable More Drawer with portrait bottom dock clearance (UX-14)
+        // CR-007: Reorganized MoreDrawer (Playback, Video & Display, conditional Advanced; zero Anime4K, zero duplicate Audio & CC)
         AnimatedVisibility(visible = playerState.showMoreDrawer, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 modifier = Modifier
@@ -635,12 +711,12 @@ fun VideoPlayerScreen(
         ) {
             Surface(
                 modifier = Modifier
-                    .width(224.dp)
+                    .width(248.dp)
                     .fillMaxHeight()
                     .padding(
                         top = 12.dp,
                         end = 8.dp,
-                        bottom = if (playerState.isLandscapeFullscreen) 12.dp else 88.dp
+                        bottom = if (playerState.isLandscapeFullscreen || isWideWindow) 12.dp else 88.dp
                     ),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF14161D),
@@ -650,25 +726,37 @@ fun VideoPlayerScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    MoreDrawerItem(Icons.Outlined.Speed, "Speed", playerState.playbackSpeed, onCycleSpeed)
+                    MoreDrawerSectionHeader("PLAYBACK")
+                    MoreDrawerItem(Icons.Outlined.Speed, "Playback speed", playerState.playbackSpeed, onCycleSpeed)
+                    MoreDrawerItem(Icons.Outlined.Bedtime, "Sleep timer", playerState.sleepTimer, onCycleSleepTimer)
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp))
+                    MoreDrawerSectionHeader("VIDEO & DISPLAY")
+                    MoreDrawerItem(
+                        icon = Icons.Outlined.HighQuality,
+                        label = "Video quality",
+                        trailing = activeSource?.quality ?: "Auto",
+                        onClick = { onCloseSheets(); onSetTab(0) }
+                    )
                     MoreDrawerItem(Icons.Outlined.AspectRatio, "Aspect ratio", playerState.aspectRatio, onCycleAspect)
                     MoreDrawerItem(Icons.Outlined.PictureInPictureAlt, "Picture-in-picture", null) { onCloseSheets(); onEnterPip() }
-                    MoreDrawerItem(Icons.Outlined.Lock, "Lock controls", null) { onSetLocked(true) }
-                    MoreDrawerItem(Icons.Outlined.Info, "Video details", null) { onCloseSheets(); onShowVideoDetails() }
                     MoreDrawerItem(Icons.Outlined.ScreenRotation, "Rotate video", null) { onCloseSheets(); onSetLandscape(!playerState.isLandscapeFullscreen) }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
-                    MoreDrawerItem(Icons.Outlined.Bedtime, "Sleep timer", playerState.sleepTimer, onCycleSleepTimer)
-                    MoreDrawerItem(Icons.Outlined.AutoAwesome, "Anime4K", if (playerState.anime4kEnabled) "On" else "Off", onToggleAnime4k)
+                    MoreDrawerItem(Icons.Outlined.Lock, "Lock controls", null) { onSetLocked(true) }
+
+                    if (playerState.decoderStats != null) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp))
+                        MoreDrawerSectionHeader("ADVANCED")
+                        MoreDrawerItem(Icons.Outlined.Info, "Video details", playerState.decoderStats) { onCloseSheets(); onShowVideoDetails() }
+                    }
                 }
             }
         }
     }
 
-    // Audio & Subtitles Modal Bottom Sheet (triggered by Audio & CC pill or Landscape CC)
-    if (playerState.showAudioSheet) {
+    if (playerState.showAudioSheet && playerState.hasAlternateTracks) {
         ModalBottomSheet(onDismissRequest = onCloseSheets) {
             Column(
                 modifier = Modifier
@@ -678,7 +766,7 @@ fun VideoPlayerScreen(
             ) {
                 Text("Audio & Subtitles", style = MaterialTheme.typography.titleMedium)
                 Text("Audio Track", style = MaterialTheme.typography.labelSmall, color = ext.accent, modifier = Modifier.padding(top = 4.dp))
-                LiteStreamCatalog.audioTracks.forEach { track ->
+                playerState.availableAudioTracks.forEach { track ->
                     CompactSheetOptionRow(
                         label = track,
                         selected = track == playerState.activeAudioTrack,
@@ -687,7 +775,7 @@ fun VideoPlayerScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text("Subtitles", style = MaterialTheme.typography.labelSmall, color = ext.accent)
-                LiteStreamCatalog.subtitleTracks.forEach { sub ->
+                playerState.availableSubtitleTracks.forEach { sub ->
                     CompactSheetOptionRow(
                         label = sub,
                         selected = sub == playerState.activeSubtitleTrack,
@@ -700,23 +788,39 @@ fun VideoPlayerScreen(
 }
 
 @Composable
+private fun MoreDrawerSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = Color.White.copy(alpha = 0.55f),
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
 private fun PlayerActionPill(
     icon: ImageVector,
     label: String,
+    contentDesc: String,
     active: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = LocalLiteStreamColors.current
     Surface(
-        modifier = modifier.height(LiteStreamTokens.MinTouchTarget),
+        modifier = modifier
+            .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget)
+            .alpha(if (enabled) 1f else 0.45f)
+            .semantics { contentDescription = contentDesc },
         shape = CircleShape,
         color = if (active) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainerHigh,
         border = BorderStroke(1.dp, if (active) ext.accent.copy(alpha = 0.45f) else ext.outlineSubtle),
+        enabled = enabled,
         onClick = onClick
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
@@ -742,18 +846,18 @@ private fun MoreDrawerItem(icon: ImageVector, label: String, trailing: String?, 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(LiteStreamTokens.MinTouchTarget)
+            .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) {
-            Text(trailing, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+            Text(trailing, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -775,7 +879,7 @@ private fun CompactSheetOptionRow(label: String, selected: Boolean, onClick: () 
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
             )
             if (selected) {

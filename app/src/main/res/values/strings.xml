@@ -16,6 +16,7 @@
     <string name="cd_clear_search">Clear search</string>
     <string name="cd_search">Search</string>
     <string name="cd_more_options">More options</string>
+    <string name="cd_more_playback_options">More playback options</string>
     <string name="cd_cast">Cast</string>
     <string name="cd_profile_settings">Profile and settings</string>
     <string name="cd_watchlist_add">Add to Watchlist</string>
@@ -25,19 +26,20 @@
     <string name="cd_play">Play</string>
     <string name="cd_pause">Pause</string>
     <string name="cd_audio_subtitles">Audio and subtitles</string>
-    <string name="cd_player_settings">Player settings</string>
+    <string name="cd_audio_subtitles_unavailable">No alternate audio or subtitle tracks</string>
     <string name="cd_fullscreen">Toggle fullscreen</string>
     <string name="cd_exit_fullscreen">Exit fullscreen</string>
     <string name="cd_hero_slide">Featured title %1$d of %2$d</string>
 
     <!-- Home & Empty States -->
     <string name="section_continue_watching">Continue Watching</string>
-    <string name="section_all_movies">All Movies</string>
+    <string name="section_all_movies">All Titles</string>
     <string name="section_top_picks">Top picks for you</string>
     <string name="section_top_picks_sub">Based on your watchlist &amp; sources</string>
     <string name="empty_sources_title">No streaming sources configured</string>
     <string name="empty_sources_body">Add a Stremio add-on or Jellyfin home server to start watching.</string>
     <string name="action_configure_sources">Configure Sources</string>
+    <string name="action_choose_sources">Sources</string>
     <string name="empty_filter_title">No titles in %1$s</string>
     <string name="action_reset_filter">Reset to All</string>
     <string name="offline_banner_home">Offline — showing saved catalog</string>
@@ -45,18 +47,17 @@
     <string name="action_retry">Retry</string>
     <string name="action_undo">Undo</string>
 
-    <!-- Library -->
+    <!-- Library (v1: Up Next & Watchlist only per CR-004) -->
     <string name="lib_up_next">Up Next</string>
     <string name="lib_watchlist">Watchlist</string>
-    <string name="lib_downloads">Downloads</string>
     <string name="empty_library_title">Nothing in %1$s yet</string>
     <string name="empty_library_body">Titles you watch or save appear here.</string>
     <string name="action_browse_home">Browse Home</string>
 
-    <!-- Player Portrait Action Strip -->
+    <!-- Player Portrait Action Strip (CR-007) -->
     <string name="player_action_cast">Cast</string>
     <string name="player_action_audio_cc">Audio &amp; CC</string>
-    <string name="player_action_settings">Settings</string>
+    <string name="player_action_more">More</string>
     <string name="player_unlock_controls">Tap to unlock controls</string>
     <string name="player_skip_intro">Skip Intro</string>
 </resources>

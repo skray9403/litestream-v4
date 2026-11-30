@@ -36,10 +36,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.litestream.app.ui.theme.LiteStreamMotion
 import com.litestream.app.ui.theme.LiteStreamTokens
 import com.litestream.app.ui.theme.LocalLiteStreamColors
@@ -50,7 +48,7 @@ fun PixelSectionLabel(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = MaterialTheme.typography.labelSmall,
         color = LocalLiteStreamColors.current.accent,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp)
+        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp)
     )
 }
 
@@ -72,6 +70,10 @@ fun PixelGroupedColumn(
     }
 }
 
+/**
+ * CR-004 & CR-006: Calmer 56–64dp preference row density with vertically growing containers
+ * so 200% font scaling never clips text.
+ */
 @Composable
 fun PixelSettingNavRow(
     title: String,
@@ -93,10 +95,10 @@ fun PixelSettingNavRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 60.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (icon != null) {
                 Box(
@@ -106,7 +108,7 @@ fun PixelSettingNavRow(
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                    Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -114,7 +116,7 @@ fun PixelSettingNavRow(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
@@ -122,7 +124,7 @@ fun PixelSettingNavRow(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -147,10 +149,6 @@ fun PixelSettingNavRow(
     }
 }
 
-/**
- * UX-05 fix: Uses official Material 3 Switch with onCheckedChange = null inside a whole-row
- * Modifier.toggleable(role = Role.Switch) so TalkBack announces a single accessible switch target.
- */
 @Composable
 fun PixelSwitchRow(
     title: String,
@@ -175,10 +173,10 @@ fun PixelSwitchRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 60.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(text = title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
@@ -207,7 +205,7 @@ fun PixelChipGroupRow(
     val ext = LocalLiteStreamColors.current
     Surface(shape = shape, color = ext.settingsRowSurface, modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -231,7 +229,7 @@ fun CompactM3Chip(label: String, selected: Boolean, onClick: () -> Unit, modifie
     val corner by animateDpAsState(if (selected) 20.dp else 10.dp, LiteStreamMotion.dockSpring(), label = "chipCorner")
     Surface(
         modifier = modifier
-            .defaultMinSize(minHeight = 40.dp)
+            .defaultMinSize(minHeight = LiteStreamTokens.ChipHeight)
             .semantics { this.selected = selected },
         shape = RoundedCornerShape(corner),
         color = if (selected) MaterialTheme.colorScheme.primary else ext.surfaceContainer,
@@ -243,7 +241,8 @@ fun CompactM3Chip(label: String, selected: Boolean, onClick: () -> Unit, modifie
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -258,7 +257,9 @@ fun ConnectedSegmentedBar(
 ) {
     val ext = LocalLiteStreamColors.current
     Row(
-        modifier = modifier.fillMaxWidth().height(LiteStreamTokens.MinTouchTarget),
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEachIndexed { index, label ->
@@ -272,7 +273,7 @@ fun ConnectedSegmentedBar(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(LiteStreamTokens.MinTouchTarget)
+                    .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget)
                     .semantics {
                         role = Role.Tab
                         selected = isSelected
@@ -281,13 +282,16 @@ fun ConnectedSegmentedBar(
                 color = if (isSelected) MaterialTheme.colorScheme.primary else ext.surfaceContainerHigh,
                 onClick = { onSelect(index) }
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

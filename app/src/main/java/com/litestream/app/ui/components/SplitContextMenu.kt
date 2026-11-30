@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,24 +63,21 @@ import com.litestream.app.ui.theme.LiteStreamTokens
 import com.litestream.app.ui.theme.LocalLiteStreamColors
 import kotlin.math.roundToInt
 
-private enum class ElevatedSubmenu { DOWNLOAD, CAST }
-
 /**
- * Stage 11 Slice 5 — SplitContextMenuOverlay (frozen DESIGN_SPEC.md §2.8):
- * - Single-pass deterministic Popup Layout (zero 2-frame jump)
- * - >=48dp minimum row heights for 200% font scaling (UX-03, UX-15)
- * - Dynamic Layer 2 submenu anchoring via measured parent row Y (UX-15)
- * - Episode-aware header & Play label (UX-09)
- * - Direct Cast device connect (UX-10) and functional Remove with Undo (UX-09)
+ * SplitContextMenuOverlay (updated per CR-004 & CR-007):
+ * - Zero deferred P2 Download entries/submenus (CR-004)
+ * - Cast entry shown ONLY when real Cast integration is active (CR-007 + R17)
+ * - >=48dp minimum row heights for 200% font scaling
+ * - Episode-aware header & Play label, functional Remove with Undo
  */
 @Composable
 fun SplitContextMenuOverlay(
     request: ContextMenuRequest?,
     item: MediaItem?,
+    isCastAvailable: Boolean,
     onDismiss: () -> Unit,
     onPlay: () -> Unit,
     onToggleWatchlist: () -> Unit,
-    onDownloadQuality: (String) -> Unit,
     onCastDevice: (String) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -89,19 +85,18 @@ fun SplitContextMenuOverlay(
 
     val ext = LocalLiteStreamColors.current
     val density = LocalDensity.current
-    var activeSub by remember(request) { mutableStateOf<ElevatedSubmenu?>(null) }
-    var downloadRowY by remember(request) { mutableIntStateOf(0) }
+    var castSubmenuOpen by remember(request) { mutableStateOf(false) }
     var castRowY by remember(request) { mutableIntStateOf(0) }
 
     val ep = request.episodeIndex?.let { item.episodes.getOrNull(it) }
     val headerLabel = if (ep != null) "${item.title} · ${ep.code}" else "${item.title} · ${item.qualityBadge}"
     val playLabel = if (ep != null) "Play ${ep.code}" else "Play now"
 
-    val parentAlpha by animateFloatAsState(if (activeSub != null) 0.38f else 1f, tween(160), label = "parentAlpha")
-    val parentScale by animateFloatAsState(if (activeSub != null) 0.98f else 1f, tween(160), label = "parentScale")
+    val parentAlpha by animateFloatAsState(if (castSubmenuOpen) 0.38f else 1f, tween(160), label = "parentAlpha")
+    val parentScale by animateFloatAsState(if (castSubmenuOpen) 0.98f else 1f, tween(160), label = "parentScale")
 
     Popup(
-        onDismissRequest = { if (activeSub != null) activeSub = null else onDismiss() },
+        onDismissRequest = { if (castSubmenuOpen) castSubmenuOpen = false else onDismiss() },
         properties = PopupProperties(focusable = true, clippingEnabled = false)
     ) {
         Box(
@@ -111,7 +106,7 @@ fun SplitContextMenuOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = { if (activeSub != null) activeSub = null else onDismiss() }
+                    onClick = { if (castSubmenuOpen) castSubmenuOpen = false else onDismiss() }
                 )
         ) {
             val edgePadPx = with(density) { 12.dp.roundToPx() }
@@ -122,7 +117,6 @@ fun SplitContextMenuOverlay(
             Layout(
                 content = {
                     Box(modifier = Modifier.width(LiteStreamTokens.MenuWidth)) {
-                        // Layer 1: Primary Menu Card
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -151,18 +145,14 @@ fun SplitContextMenuOverlay(
                                     if (item.inWatchlist) "Saved" else "Watchlist",
                                     if (item.inWatchlist) "✓" else "+"
                                 ) { onToggleWatchlist(); onDismiss() }
-                                MenuActionRow(
-                                    icon = Icons.Outlined.Download,
-                                    label = "Download",
-                                    trailing = "›",
-                                    modifier = Modifier.onGloballyPositioned { downloadRowY = it.positionInParent().y.roundToInt() }
-                                ) { activeSub = ElevatedSubmenu.DOWNLOAD }
-                                MenuActionRow(
-                                    icon = Icons.Outlined.Cast,
-                                    label = "Cast to TV",
-                                    trailing = "›",
-                                    modifier = Modifier.onGloballyPositioned { castRowY = it.positionInParent().y.roundToInt() }
-                                ) { activeSub = ElevatedSubmenu.CAST }
+                                if (isCastAvailable) {
+                                    MenuActionRow(
+                                        icon = Icons.Outlined.Cast,
+                                        label = "Cast to TV",
+                                        trailing = "›",
+                                        modifier = Modifier.onGloballyPositioned { castRowY = it.positionInParent().y.roundToInt() }
+                                    ) { castSubmenuOpen = true }
+                                }
                                 MenuActionRow(
                                     icon = Icons.Outlined.DeleteOutline,
                                     label = "Remove",
@@ -172,40 +162,28 @@ fun SplitContextMenuOverlay(
                             }
                         }
 
-                        // Layer 2: Elevated Submenu Card dynamically anchored over clicked parent row (UX-15)
-                        val anchorOffsetY = if (activeSub == ElevatedSubmenu.CAST) castRowY else downloadRowY
-                        AnimatedVisibility(
-                            visible = activeSub != null,
-                            enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.95f, animationSpec = tween(170)),
-                            exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.95f, animationSpec = tween(110)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset { IntOffset(0, anchorOffsetY) }
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(LiteStreamTokens.MenuCorner),
-                                color = ext.menuCardBg,
-                                border = BorderStroke(1.dp, ext.outlineSubtle),
-                                shadowElevation = 18.dp,
-                                modifier = Modifier.fillMaxWidth()
+                        if (isCastAvailable) {
+                            AnimatedVisibility(
+                                visible = castSubmenuOpen,
+                                enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.95f, animationSpec = tween(170)),
+                                exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.95f, animationSpec = tween(110)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset { IntOffset(0, castRowY) }
                             ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    when (activeSub) {
-                                        ElevatedSubmenu.DOWNLOAD -> {
-                                            MenuActionRow(Icons.Outlined.Download, "Download", "⌄") { activeSub = null }
-                                            HorizontalDivider(color = ext.outlineSubtle, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                                            SubmenuActionRow("4K HDR10+", item.downloadSize) { onDownloadQuality("4K HDR"); onDismiss() }
-                                            SubmenuActionRow("1080p BluRay", "1.4 GB") { onDownloadQuality("1080p"); onDismiss() }
-                                            SubmenuActionRow("720p Compact", "680 MB") { onDownloadQuality("720p"); onDismiss() }
+                                Surface(
+                                    shape = RoundedCornerShape(LiteStreamTokens.MenuCorner),
+                                    color = ext.menuCardBg,
+                                    border = BorderStroke(1.dp, ext.outlineSubtle),
+                                    shadowElevation = 18.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
+                                        MenuActionRow(Icons.Outlined.Cast, "Cast to TV", "⌄") { castSubmenuOpen = false }
+                                        HorizontalDivider(color = ext.outlineSubtle, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                        LiteStreamCatalog.castDevices.forEach { dev ->
+                                            SubmenuActionRow(dev.name, "›") { onCastDevice(dev.id); onDismiss() }
                                         }
-                                        ElevatedSubmenu.CAST -> {
-                                            MenuActionRow(Icons.Outlined.Cast, "Cast to TV", "⌄") { activeSub = null }
-                                            HorizontalDivider(color = ext.outlineSubtle, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                                            LiteStreamCatalog.castDevices.forEach { dev ->
-                                                SubmenuActionRow(dev.name, "›") { onCastDevice(dev.id); onDismiss() }
-                                            }
-                                        }
-                                        null -> Unit
                                     }
                                 }
                             }
@@ -260,7 +238,7 @@ private fun MenuActionRow(
             modifier = Modifier.weight(1f)
         ) {
             Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-            Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) {
             Text(text = trailing, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -280,7 +258,7 @@ private fun SubmenuActionRow(label: String, meta: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(text = meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
