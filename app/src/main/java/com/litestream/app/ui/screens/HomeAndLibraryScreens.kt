@@ -125,7 +125,7 @@ fun HomeScreen(
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(bottom = 104.dp),
+            contentPadding = PaddingValues(bottom = 136.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             if (feedLoadState == FeedLoadState.OFFLINE || feedLoadState == FeedLoadState.ERROR) {
@@ -195,31 +195,14 @@ fun HomeScreen(
                 )
             }
 
-            // 2. Native Material 3 Content-Type Segmented Filter (All, Movies, Series)
+            // 2. Borderless Tonal Material 3 Expressive Content-Type Filter (All, Movies, Series)
             item(key = "chips", contentType = "chips") {
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    LiteStreamCatalog.filterChips.forEachIndexed { index, chip ->
-                        SegmentedButton(
-                            selected = chip == selectedFilterChip,
-                            onClick = { onSelectFilterChip(chip) },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = LiteStreamCatalog.filterChips.size
-                            )
-                        ) {
-                            Text(
-                                text = chip,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
+                ConnectedSegmentedBar(
+                    options = LiteStreamCatalog.filterChips,
+                    selectedIndex = LiteStreamCatalog.filterChips.indexOf(selectedFilterChip).coerceAtLeast(0),
+                    onSelect = { idx -> onSelectFilterChip(LiteStreamCatalog.filterChips[idx]) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             if (filteredItems.isEmpty()) {
@@ -765,7 +748,7 @@ fun LibraryScreen(
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = 8.dp, bottom = if (columns == 1) 104.dp else 24.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = if (columns == 1) 136.dp else 24.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()

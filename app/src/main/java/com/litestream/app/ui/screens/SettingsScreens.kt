@@ -147,7 +147,7 @@ fun SettingsHubScreen(
     val hubList: @Composable (Modifier) -> Unit = { mod ->
         Box(modifier = mod.background(MaterialTheme.colorScheme.surface)) {
             LazyColumn(
-                contentPadding = PaddingValues(top = 10.dp, bottom = if (isTwoPane) 24.dp else 104.dp),
+                contentPadding = PaddingValues(top = 10.dp, bottom = if (isTwoPane) 24.dp else 136.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
@@ -394,7 +394,7 @@ fun SettingsSubpageScreen(
 
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyColumn(
-            contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 136.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()

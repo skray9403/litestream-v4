@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -153,7 +156,7 @@ fun ShowDetailScreen(
         }
     } else {
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 104.dp),
+            contentPadding = PaddingValues(bottom = 136.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
@@ -497,10 +500,11 @@ fun SearchScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyColumn(
-            contentPadding = PaddingValues(top = 12.dp, bottom = if (columns == 1) 104.dp else 24.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = if (columns == 1) 136.dp else 24.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .imePadding()
         ) {
             if (feedLoadState == FeedLoadState.OFFLINE) {
                 item(key = "search_offline", contentType = "banner") {
@@ -530,12 +534,11 @@ fun SearchScreen(
 
             if (query.isBlank()) {
                 item(key = "recent_chips", contentType = "chips") {
-                    FlowRow(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        recentSearches.forEach { term ->
+                        items(recentSearches, key = { it }) { term ->
                             CompactM3Chip(label = term, selected = false, onClick = { onSelectRecent(term) })
                         }
                     }

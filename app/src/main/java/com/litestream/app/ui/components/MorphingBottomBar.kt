@@ -14,7 +14,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -163,7 +167,7 @@ fun MorphingBottomBar(
     )
 
     val capsuleBg by animateColorAsState(
-        targetValue = if (targetMode.isCinema) ext.cinemaDockBg else MaterialTheme.colorScheme.surfaceContainerHigh,
+        targetValue = if (targetMode.isCinema) ext.cinemaDockBg else MaterialTheme.colorScheme.surfaceContainerHighest,
         label = "capsuleBg"
     )
     val capsuleFg by animateColorAsState(
@@ -180,7 +184,7 @@ fun MorphingBottomBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .graphicsLayer {
                 alpha = dockAlpha
@@ -208,8 +212,8 @@ fun MorphingBottomBar(
                         },
                     shape = CircleShape,
                     color = capsuleBg,
-                    tonalElevation = 3.dp,
-                    shadowElevation = 2.dp,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                     onClick = onBackClick
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -226,8 +230,8 @@ fun MorphingBottomBar(
                     .height(dockH),
                 shape = CircleShape,
                 color = if (targetMode is DockMode.Search) MaterialTheme.colorScheme.surfaceContainerHighest else capsuleBg,
-                tonalElevation = 3.dp,
-                shadowElevation = 2.dp
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
             ) {
                 when (targetMode) {
                     is DockMode.RootNav -> {
@@ -428,8 +432,8 @@ fun MorphingBottomBar(
                             .size(dockH),
                         shape = CircleShape,
                         color = capsuleBg,
-                        tonalElevation = 3.dp,
-                        shadowElevation = 2.dp,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
                         onClick = onOpenSettings
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -450,8 +454,8 @@ fun MorphingBottomBar(
                             .size(dockH),
                         shape = CircleShape,
                         color = capsuleBg,
-                        tonalElevation = 3.dp,
-                        shadowElevation = 2.dp,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
                         onClick = onMoreClick
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -483,11 +487,11 @@ private fun DockTabItem(
     modifier: Modifier = Modifier
 ) {
     val bg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         label = "tabBg"
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "tabFg"
     )
     Row(

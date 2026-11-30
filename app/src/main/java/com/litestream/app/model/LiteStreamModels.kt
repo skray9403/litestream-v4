@@ -40,7 +40,7 @@ enum class SettingsSubpage(val title: String, val subtitle: String) {
     SOURCES("Sources", "Stremio add-ons & home servers"),
     VIDEO_PLAYER("Video player", "Gestures, double-tap seek & hardware decode"),
     VIDEO_QUALITY("Video quality", "Preferred resolution, codecs & TorrServer"),
-    SUBTITLES("Subtitles & intros", "Track language, styling & skip intro/outro"),
+    SUBTITLES("Subtitles & Audio", "Audio tracks, subtitle styling & skip intro"),
     TRACKING("Tracking", "AniList, MyAnimeList, Kitsu & Trakt sync"),
     NETWORK("Network", "DNS-over-HTTPS, proxy & connection retries"),
     NOTIFICATIONS("Notifications", "New episodes & extension updates"),
@@ -261,6 +261,7 @@ object LiteStreamCatalog {
             progress = 0.68f,
             timeLeft = "S1, E5 · 18m left",
             artworkResName = "hero_morning",
+            artworkUrl = "https://picsum.photos/id/1067/1200/800",
             inWatchlist = true,
             episodes = listOf(
                 Episode(1, "S1, E1", "In the Dark Night of the Soul", "58m", "A morning news anchor faces a sudden broadcast shake-up.", 1.0f),
@@ -287,6 +288,7 @@ object LiteStreamCatalog {
             progress = 0.42f,
             timeLeft = "S1, E2 · 29m left",
             artworkResName = "wide_widows",
+            artworkUrl = "https://picsum.photos/id/1015/1200/800",
             inWatchlist = true,
             episodes = listOf(
                 Episode(1, "S1, E1", "Low Tide", "49m", "The last autumn ferry leaves behind an unexpected guest.", 1.0f),
@@ -310,6 +312,7 @@ object LiteStreamCatalog {
             progress = 0.14f,
             timeLeft = "S1, E1 · New Episode",
             artworkResName = "wide_stick",
+            artworkUrl = "https://picsum.photos/id/1043/1200/800",
             episodes = listOf(
                 Episode(1, "S1, E1", "Opening Tee", "44m", "A chance driving-range encounter changes everything.", 0.14f),
                 Episode(2, "S1, E2", "Mulligan", "42m", "Qualifier week puts their makeshift partnership to the test.", 0f)
@@ -332,6 +335,7 @@ object LiteStreamCatalog {
             progress = 0.25f,
             timeLeft = "S2, E1 · 44m left",
             artworkResName = "poster_silo",
+            artworkUrl = "https://picsum.photos/id/1031/1200/800",
             inWatchlist = true,
             episodes = listOf(
                 Episode(1, "S2, E1", "The Engineer", "58m", "Juliette discovers she is not alone beyond the ridge.", 0.25f),
@@ -355,6 +359,7 @@ object LiteStreamCatalog {
             progress = 0f,
             timeLeft = "S1, E1 · 48m",
             artworkResName = "poster_sugar",
+            artworkUrl = "https://picsum.photos/id/1033/1200/800",
             episodes = listOf(
                 Episode(1, "S1, E1", "Olivia", "48m", "Sugar returns from Tokyo to take a high-profile missing person case.", 0f)
             ),
@@ -376,6 +381,7 @@ object LiteStreamCatalog {
             progress = 0f,
             timeLeft = "1h 55m",
             artworkResName = "poster_finch",
+            artworkUrl = "https://picsum.photos/id/1002/1200/800",
             episodes = listOf(
                 Episode(1, "Movie", "Finch (Full Feature)", "115m", "Complete 4K HDR feature presentation.", 0f)
             ),
