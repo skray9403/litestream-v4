@@ -519,7 +519,7 @@ fun SearchScreen(
 
             item(key = "search_header", contentType = "header") {
                 Text(
-                    text = if (query.isBlank()) "Recent & Trending" else "Results for "$query"",
+                    text = if (query.isBlank()) "Recent & Trending" else "Results for \"$query\"",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -554,7 +554,7 @@ fun SearchScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("No results for "$query"", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text("No results for \"$query\"", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                             Text("Try another title, genre, or clear your search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = onClearQuery) {
                                 Text(stringResource(R.string.cd_clear_search))
