@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -111,14 +110,11 @@ import com.litestream.app.ui.theme.LocalLiteStreamColors
 import kotlinx.coroutines.delay
 
 /**
- * VideoPlayerScreen (updated per CR-002, CR-005, CR-006, CR-007):
- * - CR-002: Preserves dedicated transport controls on >=600dp when root navigation uses NavigationRail/Drawer
- * - CR-005: Records real playback start for reliability, classifies recoverable vs. permanent errors,
- *   guards seekability on position recovery, and surfaces clean exhausted state
- * - CR-006: Uses named cinemaAccent token for scrubber
- * - CR-007: Hides Cast when unavailable; disables Audio & CC when single-track; renames Settings to
- *   More ("More playback options"); groups MoreDrawer into Playback, Video & Display, and conditional
- *   Advanced (live decoder stats only); removes P2 Anime4K
+ * Material 3 Expressive VideoPlayerScreen:
+ * - Zero artificial 1dp borders on source/episode lists, quick actions, or MoreDrawer
+ * - Grouped tonal surfaces for Sources vs. Episodes
+ * - cinemaAccent strictly confined to scrubber/active playback progress
+ * - Preserves CR-002 wide transport, CR-005 error classification & playback start, and CR-007 1:1 control map
  */
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
@@ -194,7 +190,6 @@ fun VideoPlayerScreen(
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying && activeSource != null) {
-                    // CR-005: Record reliability success only on genuine playback start
                     onPlaybackStarted(item.id, activeSource.id)
                 }
             }
@@ -213,9 +208,7 @@ fun VideoPlayerScreen(
             }
         }
         exoPlayer.addListener(listener)
-        onDispose {
-            exoPlayer.removeListener(listener)
-        }
+        onDispose { exoPlayer.removeListener(listener) }
     }
 
     DisposableEffect(exoPlayer) {
@@ -299,15 +292,15 @@ fun VideoPlayerScreen(
 
             if (playerState.streamError != null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xEB14161D),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xEB161921),
+                    tonalElevation = 6.dp,
                     modifier = Modifier.align(Alignment.Center).padding(16.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = if (playerState.sourcesExhausted) "All sources unavailable" else "Stream unavailable (${playerState.streamError})",
@@ -332,7 +325,6 @@ fun VideoPlayerScreen(
                 Surface(
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.56f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
                     onClick = { onSeekBy(85) },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -463,7 +455,6 @@ fun VideoPlayerScreen(
                             fontWeight = FontWeight.Medium
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            // CR-002: Preserve inline transport controls on >=600dp when bottom dock is replaced by rail/drawer
                             if (isWideWindow && !playerState.isLandscapeFullscreen) {
                                 Box(modifier = Modifier.size(LiteStreamTokens.MinTouchTarget).clip(CircleShape).clickable { onSeekBy(-10) }, contentAlignment = Alignment.Center) {
                                     Icon(Icons.Outlined.FastRewind, contentDescription = stringResource(R.string.cd_rewind_10), tint = Color.White, modifier = Modifier.size(20.dp))
@@ -527,7 +518,7 @@ fun VideoPlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column {
-                    Text(item.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(item.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         text = "${activeEpisode?.code ?: item.timeLeft} · ${activeSource?.provider ?: "No source"} · ${activeSource?.quality ?: "—"} · ${playerState.playbackSpeed}",
                         style = MaterialTheme.typography.bodySmall,
@@ -535,8 +526,7 @@ fun VideoPlayerScreen(
                     )
                 }
 
-                // DEC-003 + CR-007: Quick Action Pill Strip (Cast shown only when real integration active;
-                // Audio & CC disabled when single-track; More labeled "More playback options")
+                // Quick Action Strip (borderless tonal pills)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -581,20 +571,19 @@ fun VideoPlayerScreen(
 
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (isWideWindow) 24.dp else 104.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(LiteStreamTokens.GroupRowGap),
                 modifier = Modifier.weight(1f)
             ) {
                 if (playerState.activeTabIndex == 0) {
                     if (item.sources.isEmpty()) {
                         item(key = "empty_src", contentType = "empty") {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = ext.surfaceContainer,
-                                border = BorderStroke(1.dp, ext.outlineSubtle),
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(18.dp),
+                                    modifier = Modifier.padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -609,35 +598,34 @@ fun VideoPlayerScreen(
                         itemsIndexed(item.sources, key = { _, s -> s.id }, contentType = { _, _ -> "source" }) { idx, src ->
                             val selected = idx == playerState.activeSourceIndex
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainer,
-                                border = if (selected) BorderStroke(1.dp, ext.accent.copy(alpha = 0.55f)) else BorderStroke(1.dp, ext.outlineSubtle),
+                                shape = LiteStreamTokens.groupedRowShape(idx, item.sources.size),
+                                color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                                 onClick = { onSelectSource(idx) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.PlayArrow,
+                                        imageVector = if (selected) Icons.Outlined.Check else Icons.Outlined.PlayArrow,
                                         contentDescription = null,
-                                        tint = if (selected) ext.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = src.name,
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "${src.provider} · ${src.quality} · ${src.codec} · ${src.size} · ${src.audio}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -648,21 +636,44 @@ fun VideoPlayerScreen(
                     itemsIndexed(item.episodes, key = { _, e -> e.number }, contentType = { _, _ -> "episode" }) { idx, ep ->
                         val selected = idx == episodeIndex
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainer,
-                            border = BorderStroke(1.dp, ext.outlineSubtle),
+                            shape = LiteStreamTokens.groupedRowShape(idx, item.episodes.size),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                             onClick = { onSelectEpisode(idx) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text("${ep.number}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ext.accent)
+                                Surface(
+                                    modifier = Modifier.size(32.dp),
+                                    shape = CircleShape,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "${ep.number}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${ep.code} · ${ep.title}", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("${ep.duration} · ${ep.synopsis}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = "${ep.code} · ${ep.title}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${ep.duration} · ${ep.synopsis}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -679,7 +690,7 @@ fun VideoPlayerScreen(
     ) {
         if (isExpanded) {
             Row(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                videoSurfaceBlock(Modifier.weight(0.62f).fillMaxHeight().clip(RoundedCornerShape(16.dp)))
+                videoSurfaceBlock(Modifier.weight(0.62f).fillMaxHeight().clip(RoundedCornerShape(20.dp)))
                 lowerPanelBlock(Modifier.weight(0.38f).fillMaxHeight())
             }
         } else {
@@ -694,7 +705,7 @@ fun VideoPlayerScreen(
             }
         }
 
-        // CR-007: Reorganized MoreDrawer (Playback, Video & Display, conditional Advanced; zero Anime4K, zero duplicate Audio & CC)
+        // Borderless Material 3 Expressive MoreDrawer (sentence-case headings, zero Anime4K, zero duplicate Audio & CC)
         AnimatedVisibility(visible = playerState.showMoreDrawer, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 modifier = Modifier
@@ -711,30 +722,34 @@ fun VideoPlayerScreen(
         ) {
             Surface(
                 modifier = Modifier
-                    .width(248.dp)
+                    .width(256.dp)
                     .fillMaxHeight()
                     .padding(
                         top = 12.dp,
                         end = 8.dp,
                         bottom = if (playerState.isLandscapeFullscreen || isWideWindow) 12.dp else 88.dp
                     ),
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF14161D),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                shadowElevation = 6.dp
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    MoreDrawerSectionHeader("PLAYBACK")
+                    MoreDrawerSectionHeader("Playback")
                     MoreDrawerItem(Icons.Outlined.Speed, "Playback speed", playerState.playbackSpeed, onCycleSpeed)
                     MoreDrawerItem(Icons.Outlined.Bedtime, "Sleep timer", playerState.sleepTimer, onCycleSleepTimer)
 
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp))
-                    MoreDrawerSectionHeader("VIDEO & DISPLAY")
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp)
+                    )
+                    MoreDrawerSectionHeader("Video & display")
                     MoreDrawerItem(
                         icon = Icons.Outlined.HighQuality,
                         label = "Video quality",
@@ -747,8 +762,11 @@ fun VideoPlayerScreen(
                     MoreDrawerItem(Icons.Outlined.Lock, "Lock controls", null) { onSetLocked(true) }
 
                     if (playerState.decoderStats != null) {
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp))
-                        MoreDrawerSectionHeader("ADVANCED")
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp)
+                        )
+                        MoreDrawerSectionHeader("Advanced")
                         MoreDrawerItem(Icons.Outlined.Info, "Video details", playerState.decoderStats) { onCloseSheets(); onShowVideoDetails() }
                     }
                 }
@@ -764,21 +782,23 @@ fun VideoPlayerScreen(
                     .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("Audio & Subtitles", style = MaterialTheme.typography.titleMedium)
-                Text("Audio Track", style = MaterialTheme.typography.labelSmall, color = ext.accent, modifier = Modifier.padding(top = 4.dp))
-                playerState.availableAudioTracks.forEach { track ->
+                Text("Audio & Subtitles", style = MaterialTheme.typography.titleLarge)
+                Text("Audio track", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                playerState.availableAudioTracks.forEachIndexed { idx, track ->
                     CompactSheetOptionRow(
                         label = track,
                         selected = track == playerState.activeAudioTrack,
+                        shape = LiteStreamTokens.groupedRowShape(idx, playerState.availableAudioTracks.size),
                         onClick = { onSelectAudioTrack(track) }
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-                Text("Subtitles", style = MaterialTheme.typography.labelSmall, color = ext.accent)
-                playerState.availableSubtitleTracks.forEach { sub ->
+                Spacer(Modifier.height(6.dp))
+                Text("Subtitles", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                playerState.availableSubtitleTracks.forEachIndexed { idx, sub ->
                     CompactSheetOptionRow(
                         label = sub,
                         selected = sub == playerState.activeSubtitleTrack,
+                        shape = LiteStreamTokens.groupedRowShape(idx, playerState.availableSubtitleTracks.size),
                         onClick = { onSelectSubtitleTrack(sub) }
                     )
                 }
@@ -791,9 +811,9 @@ fun VideoPlayerScreen(
 private fun MoreDrawerSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelSmall,
-        color = Color.White.copy(alpha = 0.55f),
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
     )
 }
 
@@ -807,33 +827,31 @@ private fun PlayerActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalLiteStreamColors.current
     Surface(
         modifier = modifier
             .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget)
             .alpha(if (enabled) 1f else 0.45f)
             .semantics { contentDescription = contentDesc },
         shape = CircleShape,
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainerHigh,
-        border = BorderStroke(1.dp, if (active) ext.accent.copy(alpha = 0.45f) else ext.outlineSubtle),
+        color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         enabled = enabled,
         onClick = onClick
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                tint = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(18.dp)
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -848,31 +866,30 @@ private fun MoreDrawerItem(icon: ImageVector, label: String, trailing: String?, 
             .fillMaxWidth()
             .defaultMinSize(minHeight = LiteStreamTokens.MinTouchTarget)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) {
-            Text(trailing, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(trailing, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun CompactSheetOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    val ext = LocalLiteStreamColors.current
+private fun CompactSheetOptionRow(label: String, selected: Boolean, shape: RoundedCornerShape, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainer,
+        shape = shape,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -880,10 +897,10 @@ private fun CompactSheetOptionRow(label: String, selected: Boolean, onClick: () 
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
             )
             if (selected) {
-                Icon(Icons.Outlined.Check, contentDescription = null, tint = ext.accent, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
             }
         }
     }

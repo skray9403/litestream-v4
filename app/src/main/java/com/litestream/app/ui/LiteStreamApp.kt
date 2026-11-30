@@ -65,13 +65,12 @@ import com.litestream.app.ui.screens.SettingsSubpageScreen
 import com.litestream.app.ui.screens.ShowDetailScreen
 import com.litestream.app.ui.screens.VideoPlayerScreen
 import com.litestream.app.ui.theme.LiteStreamTheme
-import com.litestream.app.ui.theme.LocalLiteStreamColors
 
 /**
- * LiteStreamApp (updated per CR-001, CR-002, CR-004, CR-005, CR-007):
+ * LiteStreamApp (Material 3 Expressive + CR-001 through CR-007):
  * - Deterministic adaptive root navigation:
- *   - 320–599dp (Compact): responsive MorphingBottomBar
- *   - 600–839dp (Medium): NavigationRail
+ *   - 320–599dp (Compact): responsive borderless MorphingBottomBar
+ *   - 600–839dp (Medium): Material 3 NavigationRail
  *   - >=840dp (Expanded): PermanentNavigationDrawer on top-level routes (collapsing on VideoPlayerScreen)
  * - Back stack is the single source of truth; DockMode is strictly derived.
  */
@@ -109,23 +108,18 @@ fun LiteStreamApp(
         themeMode = state.themeMode,
         dynamicColor = state.settings.dynamicColor
     ) {
-        val ext = LocalLiteStreamColors.current
         val currentRoute = state.currentRoute
         val hideCompactDock = !isCompact ||
             ((currentRoute is ScreenRoute.Player) &&
                 (state.player.isLandscapeFullscreen || state.player.isLocked || state.player.isInPipMode))
 
         val settingsTitle = stringResource(R.string.nav_settings_title)
+        val detailItem = (currentRoute as? ScreenRoute.Detail)?.let { state.itemById(it.itemId) }
         val dockTitle = when (currentRoute) {
-            is ScreenRoute.Detail -> state.itemById(currentRoute.itemId).title
+            is ScreenRoute.Detail -> detailItem?.title ?: ""
             ScreenRoute.SettingsHub -> settingsTitle
             is ScreenRoute.SettingsSub -> currentRoute.page.title
             else -> ""
-        }
-
-        val featherColor = when (currentRoute) {
-            ScreenRoute.SettingsHub, is ScreenRoute.SettingsSub -> ext.settingsCanvas
-            else -> MaterialTheme.colorScheme.surface
         }
 
         val mainContent: @Composable () -> Unit = {
@@ -254,7 +248,7 @@ fun LiteStreamApp(
 
                 if (!hideCompactDock) {
                     BottomFeatherScrim(
-                        color = featherColor,
+                        color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
@@ -269,6 +263,7 @@ fun LiteStreamApp(
                         centerTitle = dockTitle,
                         searchQuery = state.searchQuery,
                         isPlaying = state.player.isPlaying,
+                        isDetailInWatchlist = detailItem?.inWatchlist == true,
                         onSelectTab = viewModel::selectRootTab,
                         onBackClick = { viewModel.popBack() },
                         onOpenSettings = { viewModel.navigateTo(ScreenRoute.SettingsHub) },
@@ -276,6 +271,11 @@ fun LiteStreamApp(
                         onRewindClick = { viewModel.seekBy(-10) },
                         onPlayPauseClick = viewModel::togglePlayPause,
                         onForwardClick = { viewModel.seekBy(10) },
+                        onToggleDetailWatchlist = {
+                            if (currentRoute is ScreenRoute.Detail) {
+                                viewModel.toggleWatchlist(currentRoute.itemId)
+                            }
+                        },
                         onMoreClick = {
                             if (currentRoute is ScreenRoute.Detail) {
                                 viewModel.openContextMenu(currentRoute.itemId, Rect(240f, 1200f, 380f, 1260f))
@@ -308,17 +308,17 @@ fun LiteStreamApp(
                                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Cast to Device", style = MaterialTheme.typography.titleMedium)
+                            Text("Cast to Device", style = MaterialTheme.typography.titleLarge)
                             LiteStreamCatalog.castDevices.forEach { device ->
                                 val selected = state.player.connectedCastDeviceId == device.id
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainer,
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                                     onClick = { viewModel.selectCastDevice(if (selected) null else device.id) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -326,10 +326,10 @@ fun LiteStreamApp(
                                             text = "${device.name} · ${device.subtitle}",
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
                                         )
                                         if (selected) {
-                                            Icon(Icons.Outlined.Check, contentDescription = null, tint = ext.accent)
+                                            Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                                         }
                                     }
                                 }
@@ -347,7 +347,6 @@ fun LiteStreamApp(
             }
         }
 
-        // CR-002: Deterministic Adaptive Breakpoints (Compact=BottomBar, Medium=Rail, Expanded=Drawer collapsing on Player)
         when {
             isExpanded && currentRoute !is ScreenRoute.Player -> {
                 PermanentNavigationDrawer(

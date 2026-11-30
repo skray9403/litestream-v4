@@ -3,14 +3,12 @@ package com.litestream.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FastRewind
@@ -100,13 +99,12 @@ fun dockModeFor(route: ScreenRoute): DockMode = when (route) {
 }
 
 /**
- * CR-001 & CR-002: Responsive MorphingBottomBar (Compact 320–599dp only).
- * - Uses widthIn(max = 380.dp).fillMaxWidth() (zero Modifier.scale() or proportional shrinking).
- * - Enforces >=48dp real clickable hitboxes on every control across 320–599dp & 200% font scale.
- * - Adapts at narrow widths (<360dp or fontScale >= 1.5f) by reducing gaps 10dp->6dp and hiding
- *   optional destination text labels (retaining full contentDescription).
- * - RootNav hosts all 3 root destinations (Home, Library, Search) + optional Settings capsule
- *   with zero duplicate Search capsule.
+ * Material 3 Expressive MorphingBottomBar (Compact 320–599dp only):
+ * - ZERO explicit 1dp outer border, zero artificial white keyline, zero glassmorphism.
+ * - Uses solid Material 3 tonal surfaces (surfaceContainerHigh) with restrained tonalElevation (3dp) & shadowElevation (2dp).
+ * - Uses widthIn(max = 380.dp).fillMaxWidth() (never Modifier.scale()); >=48dp real hitboxes everywhere.
+ * - RootNav: exactly 3 destinations (Home, Library, Search) + contextual Settings capsule (zero duplicate Search).
+ * - DetailToolbar: Back + Content Title + Watchlist toggle + Overflow.
  */
 @Composable
 fun MorphingBottomBar(
@@ -118,6 +116,7 @@ fun MorphingBottomBar(
     centerTitle: String,
     searchQuery: String,
     isPlaying: Boolean,
+    isDetailInWatchlist: Boolean,
     onSelectTab: (ScreenRoute) -> Unit,
     onBackClick: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -125,6 +124,7 @@ fun MorphingBottomBar(
     onRewindClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
     onForwardClick: () -> Unit,
+    onToggleDetailWatchlist: () -> Unit,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -132,7 +132,7 @@ fun MorphingBottomBar(
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val fontScale = LocalDensity.current.fontScale
     val isNarrowOrLargeFont = screenWidthDp < 360 || fontScale >= 1.5f
-    val interGap = if (isNarrowOrLargeFont) 6.dp else 10.dp
+    val interGap = if (isNarrowOrLargeFont) 6.dp else 8.dp
     val showTabLabels = !isNarrowOrLargeFont
     val dockH = LiteStreamMotion.DOCK_HEIGHT_DP.dp
     val searchFocusRequester = remember { FocusRequester() }
@@ -162,9 +162,14 @@ fun MorphingBottomBar(
         label = "leftMorph"
     )
 
-    val capsuleBg by animateColorAsState(if (targetMode.isCinema) ext.cinemaDockBg else ext.dockPillBg, label = "capsuleBg")
-    val capsuleFg by animateColorAsState(if (targetMode.isCinema) Color.White else MaterialTheme.colorScheme.onSurface, label = "capsuleFg")
-    val capsuleBorder by animateColorAsState(if (targetMode.isCinema) Color.White.copy(alpha = 0.14f) else ext.dockPillBorder, label = "capsuleBorder")
+    val capsuleBg by animateColorAsState(
+        targetValue = if (targetMode.isCinema) ext.cinemaDockBg else MaterialTheme.colorScheme.surfaceContainerHigh,
+        label = "capsuleBg"
+    )
+    val capsuleFg by animateColorAsState(
+        targetValue = if (targetMode.isCinema) Color.White else MaterialTheme.colorScheme.onSurface,
+        label = "capsuleFg"
+    )
 
     val backCd = if (targetMode is DockMode.Search) {
         stringResource(R.string.cd_close_search)
@@ -183,7 +188,6 @@ fun MorphingBottomBar(
             },
         contentAlignment = Alignment.Center
     ) {
-        // CR-001: widthIn(max = 380.dp) BEFORE fillMaxWidth() so max width is respected without scaling
         Row(
             modifier = Modifier
                 .widthIn(max = LiteStreamMotion.DOCK_MAX_WIDTH_DP.dp)
@@ -192,7 +196,7 @@ fun MorphingBottomBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(interGap, Alignment.CenterHorizontally)
         ) {
-            // Left Back / Close Capsule (always >= 48dp real hitbox when visible)
+            // Left Back / Close Capsule (no border, pure M3 tonal surface)
             if (targetMode.hasBackCapsule) {
                 Surface(
                     modifier = Modifier
@@ -204,8 +208,8 @@ fun MorphingBottomBar(
                         },
                     shape = CircleShape,
                     color = capsuleBg,
-                    border = BorderStroke(1.dp, capsuleBorder),
-                    shadowElevation = 6.dp,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 2.dp,
                     onClick = onBackClick
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -214,16 +218,16 @@ fun MorphingBottomBar(
                 }
             }
 
-            // Center Primary Capsule (flexible with explicit min widths per CR-001 width budget)
+            // Center Primary Navigation / Contextual Surface (no border, pure M3 tonal surface)
             Surface(
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minWidth = 144.dp, minHeight = LiteStreamTokens.MinTouchTarget)
                     .height(dockH),
                 shape = CircleShape,
-                color = capsuleBg,
-                border = BorderStroke(1.dp, capsuleBorder),
-                shadowElevation = 6.dp
+                color = if (targetMode is DockMode.Search) MaterialTheme.colorScheme.surfaceContainerHighest else capsuleBg,
+                tonalElevation = 3.dp,
+                shadowElevation = 2.dp
             ) {
                 when (targetMode) {
                     is DockMode.RootNav -> {
@@ -265,9 +269,9 @@ fun MorphingBottomBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(start = 14.dp, end = 4.dp),
+                                .padding(start = 16.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Search,
@@ -279,8 +283,8 @@ fun MorphingBottomBar(
                                 value = searchQuery,
                                 onValueChange = onSearchQueryChange,
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = capsuleFg),
-                                cursorBrush = SolidColor(ext.accent),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 decorationBox = { inner ->
                                     if (searchQuery.isEmpty()) {
                                         Text(
@@ -316,7 +320,40 @@ fun MorphingBottomBar(
                         }
                     }
 
-                    DockMode.DetailToolbar,
+                    DockMode.DetailToolbar -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 18.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = centerTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = capsuleFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(LiteStreamTokens.MinTouchTarget)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onToggleDetailWatchlist),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isDetailInWatchlist) Icons.Outlined.BookmarkAdded else Icons.Outlined.BookmarkAdd,
+                                    contentDescription = stringResource(if (isDetailInWatchlist) R.string.cd_watchlist_saved else R.string.cd_watchlist_add),
+                                    tint = if (isDetailInWatchlist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
                     DockMode.SettingsToolbar -> {
                         Box(
                             modifier = Modifier
@@ -356,14 +393,14 @@ fun MorphingBottomBar(
                             Surface(
                                 modifier = Modifier.size(width = 60.dp, height = LiteStreamTokens.MinTouchTarget - 4.dp),
                                 shape = RoundedCornerShape(playCorner),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 onClick = onPlayPauseClick
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                                         contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -382,7 +419,7 @@ fun MorphingBottomBar(
                 }
             }
 
-            // Right Contextual Capsule (Settings on RootNav, More on DetailToolbar; absent on Search/Player/Settings)
+            // Right Contextual Capsule (Settings on RootNav, Overflow on DetailToolbar; no border)
             when (targetMode) {
                 is DockMode.RootNav -> {
                     Surface(
@@ -391,15 +428,15 @@ fun MorphingBottomBar(
                             .size(dockH),
                         shape = CircleShape,
                         color = capsuleBg,
-                        border = BorderStroke(1.dp, capsuleBorder),
-                        shadowElevation = 6.dp,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 2.dp,
                         onClick = onOpenSettings
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
                                 contentDescription = stringResource(R.string.cd_profile_settings),
-                                tint = capsuleFg,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -413,8 +450,8 @@ fun MorphingBottomBar(
                             .size(dockH),
                         shape = CircleShape,
                         color = capsuleBg,
-                        border = BorderStroke(1.dp, capsuleBorder),
-                        shadowElevation = 6.dp,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 2.dp,
                         onClick = onMoreClick
                     ) {
                         Box(contentAlignment = Alignment.Center) {

@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.litestream.app.model.ThemeMode
 
 /**
- * Motion & dock constants (updated per CR-001/CR-002: responsive max width 380dp, zero proportional scaling).
+ * Motion & dock constants (CR-001/CR-002: responsive max width 380dp, zero proportional scaling).
  */
 object LiteStreamMotion {
     const val DOCK_MAX_WIDTH_DP = 380f
@@ -61,22 +61,23 @@ object LiteStreamMotion {
 }
 
 /**
- * Spacing, shape, and 48dp accessibility touch-target tokens (CR-004 calmer 16dp settings containers).
+ * Material 3 Expressive spacing, shape hierarchy, and 48dp accessibility touch-target tokens.
  */
 object LiteStreamTokens {
     val MinTouchTarget = 48.dp
-    val GroupOuterCorner = 16.dp
+    val GroupOuterCorner = 20.dp
     val GroupInnerCorner = 4.dp
     val GroupRowGap = 2.dp
 
+    val HeroCorner = 24.dp
+    val MediaCardCorner = 16.dp
+    val PosterCorner = 14.dp
     val MenuWidth = 228.dp
     val MenuCorner = 20.dp
 
     val HeroCtaHeight = 48.dp
     val ChipHeight = 40.dp
-    val ConnectedSegmentHeight = 48.dp
     val DetailButtonHeight = 48.dp
-    val SettingIconBadgeSize = 36.dp
 
     fun groupedRowShape(index: Int, count: Int): RoundedCornerShape {
         return when {
@@ -98,112 +99,118 @@ object LiteStreamTokens {
     }
 }
 
+/**
+ * Extended theme tokens complementing MaterialTheme.colorScheme tonal surfaces.
+ * - cinemaAccent (#FF3B5C) is strictly confined to active playback progress, scrubbers & live playback indicators.
+ */
 @Immutable
 data class LiteStreamExtendedColors(
-    val settingsCanvas: Color,
-    val settingsRowSurface: Color,
-    val surfaceContainer: Color,
-    val surfaceContainerHigh: Color,
-    val surfaceContainerHighest: Color,
-    val outlineSubtle: Color,
-    val accent: Color,
-    val accentSoft: Color,
-    val dockPillBg: Color,
-    val dockPillBorder: Color,
     val cinemaDockBg: Color,
-    /** CR-006: Named playback-only cinema accent token (#FF3B5C). Confined strictly to active playback progress/scrubbers. */
     val cinemaAccent: Color,
-    val menuCardBg: Color,
-    val menuHighlight: Color,
     val heroFadeTarget: Color
 )
 
 private val LightExtendedColors = LiteStreamExtendedColors(
-    settingsCanvas = Color(0xFFF3F0EB),
-    settingsRowSurface = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFEAE6DF),
-    surfaceContainerHighest = Color(0xFFDFDAD1),
-    outlineSubtle = Color(0x2112141A),
-    accent = Color(0xFF3154D1),
-    accentSoft = Color(0x1F3154D1),
-    dockPillBg = Color(0xF7FFFFFF),
-    dockPillBorder = Color(0x1712141A),
-    cinemaDockBg = Color(0xEE161922),
+    cinemaDockBg = Color(0xFF1A1C23),
     cinemaAccent = Color(0xFFFF3B5C),
-    menuCardBg = Color(0xFFFFFFFF),
-    menuHighlight = Color(0xFFEAEFF9),
-    heroFadeTarget = Color(0xFFF3F0EB)
+    heroFadeTarget = Color(0xFFF6F3EE)
 )
 
 private val DarkExtendedColors = LiteStreamExtendedColors(
-    settingsCanvas = Color(0xFF0A0C10),
-    settingsRowSurface = Color(0xFF171A22),
-    surfaceContainer = Color(0xFF171A22),
-    surfaceContainerHigh = Color(0xFF1F232E),
-    surfaceContainerHighest = Color(0xFF292E3C),
-    outlineSubtle = Color(0x24FFFFFF),
-    accent = Color(0xFF8AA8FF),
-    accentSoft = Color(0x298AA8FF),
-    dockPillBg = Color(0xF21C202A),
-    dockPillBorder = Color(0x24FFFFFF),
-    cinemaDockBg = Color(0xF212151D),
+    cinemaDockBg = Color(0xFF171A21),
     cinemaAccent = Color(0xFFFF3B5C),
-    menuCardBg = Color(0xFF1E212B),
-    menuHighlight = Color(0x388AA8FF),
-    heroFadeTarget = Color(0xFF0E1015)
+    heroFadeTarget = Color(0xFF101218)
 )
 
 val LocalLiteStreamColors = staticCompositionLocalOf { LightExtendedColors }
 val LocalLiteStreamReducedMotion = staticCompositionLocalOf { false }
 
+/**
+ * Material 3 Expressive tonal surface ladder (Light): warm neutral stone surfaces with clear
+ * tonal separation between background, surfaceContainerLow, surfaceContainer, and surfaceContainerHigh.
+ */
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF14171F),
+    primary = Color(0xFF2847B8),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDDE5FF),
-    onPrimaryContainer = Color(0xFF152B69),
-    secondary = Color(0xFF3154D1),
+    primaryContainer = Color(0xFFDCE3FF),
+    onPrimaryContainer = Color(0xFF0A1D5E),
+    secondary = Color(0xFF4F5D78),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE2E8FF),
-    onSecondaryContainer = Color(0xFF132459),
+    secondaryContainer = Color(0xFFDCE3F6),
+    onSecondaryContainer = Color(0xFF141F35),
+    tertiary = Color(0xFF6B538C),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFEDDCFF),
+    onTertiaryContainer = Color(0xFF25143D),
     error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
-    background = Color(0xFFF3F0EB),
-    onBackground = Color(0xFF14161C),
-    surface = Color(0xFFF3F0EB),
-    onSurface = Color(0xFF14161C),
-    surfaceVariant = Color(0xFFFFFFFF),
-    onSurfaceVariant = Color(0xFF545A69),
-    outline = Color(0x2112141A)
+    background = Color(0xFFF6F3EE),
+    onBackground = Color(0xFF17191F),
+    surface = Color(0xFFF6F3EE),
+    onSurface = Color(0xFF17191F),
+    surfaceVariant = Color(0xFFE7E3DC),
+    onSurfaceVariant = Color(0xFF4B505E),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF0ECE6),
+    surfaceContainer = Color(0xFFEAE5DE),
+    surfaceContainerHigh = Color(0xFFE3DDD5),
+    surfaceContainerHighest = Color(0xFFDBD4CB),
+    outline = Color(0xFF797E8C),
+    outlineVariant = Color(0xFFC9C4BC)
 )
 
+/**
+ * Material 3 Expressive tonal surface ladder (Dark): deep ink canvas with crisp tonal elevation steps
+ * so hierarchy comes from surface tone rather than 1dp white outlines.
+ */
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFFF2F4FA),
-    onPrimary = Color(0xFF0E1015),
-    primaryContainer = Color(0xFF24335E),
-    onPrimaryContainer = Color(0xFFD8E2FF),
-    secondary = Color(0xFF8AA8FF),
-    onSecondary = Color(0xFF0E1015),
-    secondaryContainer = Color(0xFF233054),
-    onSecondaryContainer = Color(0xFFDDE5FF),
+    primary = Color(0xFFB5C4FF),
+    onPrimary = Color(0xFF0E2268),
+    primaryContainer = Color(0xFF223678),
+    onPrimaryContainer = Color(0xFFDCE3FF),
+    secondary = Color(0xFFBFC8DC),
+    onSecondary = Color(0xFF263044),
+    secondaryContainer = Color(0xFF293246),
+    onSecondaryContainer = Color(0xFFDCE3F6),
+    tertiary = Color(0xFFD7BAFB),
+    onTertiary = Color(0xFF3B255A),
+    tertiaryContainer = Color(0xFF523B72),
+    onTertiaryContainer = Color(0xFFEDDCFF),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410),
-    background = Color(0xFF0E1015),
-    onBackground = Color(0xFFF2F4FA),
-    surface = Color(0xFF0E1015),
-    onSurface = Color(0xFFF2F4FA),
-    surfaceVariant = Color(0xFF171A22),
-    onSurfaceVariant = Color(0xFFA2AABF),
-    outline = Color(0x24FFFFFF)
+    background = Color(0xFF101218),
+    onBackground = Color(0xFFECEDF3),
+    surface = Color(0xFF101218),
+    onSurface = Color(0xFFECEDF3),
+    surfaceVariant = Color(0xFF232732),
+    onSurfaceVariant = Color(0xFFA7AEC0),
+    surfaceContainerLowest = Color(0xFF0B0D12),
+    surfaceContainerLow = Color(0xFF161921),
+    surfaceContainer = Color(0xFF1C202A),
+    surfaceContainerHigh = Color(0xFF242936),
+    surfaceContainerHighest = Color(0xFF2D3342),
+    outline = Color(0xFF788094),
+    outlineVariant = Color(0xFF343A4A)
 )
 
-// CR-006: Calmer typography hierarchy — Bold/SemiBold reserved for display & section headings,
-// Medium for interactive labels, Normal for body/metadata; LabelSmall >= 12sp with generous line heights.
+/**
+ * Material 3 Expressive typography hierarchy:
+ * - Distinct contrast between Hero/Screen titles (displaySmall/headlineMedium), Section headings (titleLarge/titleMedium),
+ *   Media titles (titleSmall), Interactive labels (labelLarge/labelMedium), and Supporting metadata (bodyMedium/bodySmall).
+ * - LabelSmall >= 12sp; generous line heights for 200% font-scale resilience.
+ */
 private val LiteStreamTypography = Typography(
+    displaySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.5).sp
+    ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
+        fontSize = 26.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.3).sp
     ),
@@ -217,7 +224,7 @@ private val LiteStreamTypography = Typography(
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
+        fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.1).sp
     ),
@@ -225,7 +232,13 @@ private val LiteStreamTypography = Typography(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
-        lineHeight = 20.sp
+        lineHeight = 21.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -236,8 +249,15 @@ private val LiteStreamTypography = Typography(
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
+        fontSize = 13.sp,
         lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
@@ -252,7 +272,7 @@ private val LiteStreamTypography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.3.sp
+        letterSpacing = 0.2.sp
     )
 )
 
@@ -288,7 +308,11 @@ fun LiteStreamTheme(
         else -> LightColorScheme
     }
 
-    val extended = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val extended = if (darkTheme) {
+        DarkExtendedColors.copy(heroFadeTarget = scheme.surface)
+    } else {
+        LightExtendedColors.copy(heroFadeTarget = scheme.surface)
+    }
 
     CompositionLocalProvider(
         LocalLiteStreamColors provides extended,

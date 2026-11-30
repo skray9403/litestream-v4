@@ -1,6 +1,5 @@
 package com.litestream.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +30,14 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,27 +65,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.litestream.app.R
 import com.litestream.app.model.FeedLoadState
 import com.litestream.app.model.LibrarySegment
 import com.litestream.app.model.LiteStreamCatalog
 import com.litestream.app.model.MediaItem
-import com.litestream.app.ui.components.CompactM3Chip
 import com.litestream.app.ui.components.ConnectedSegmentedBar
 import com.litestream.app.ui.components.TopFeatherScrim
 import com.litestream.app.ui.theme.LiteStreamTokens
 import com.litestream.app.ui.theme.LocalLiteStreamColors
 
 /**
- * HomeScreen (updated per CR-003, CR-006, CR-007):
- * - Compact full-component hero height (290dp within 280–300dp experiment) so Continue Watching
- *   heading + >=50% of first card remain visible above fold on Pixel 8a (412x915dp)
- * - Pure content-type filter chips (All, Movies, Series)
- * - Cast button shown only when real Cast integration is active (CR-007)
- * - Named cinemaAccent token used exclusively for playback progress bars (CR-006)
+ * Material 3 Expressive HomeScreen:
+ * - Artwork-led 290dp full-component hero (CR-003) with Play, Watchlist, and Overflow actions
+ * - Native M3 SingleChoiceSegmentedButtonRow for content-type filtering (All, Movies, Series)
+ * - Unboxed artwork-led Continue Watching & All Titles rails (zero decorative card borders)
+ * - Visually distinct, quieter Top Picks horizontal tonal shelf
+ * - cinemaAccent strictly confined to Continue Watching playback progress bar
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     items: List<MediaItem>,
@@ -101,7 +104,6 @@ fun HomeScreen(
     onRetryLoad: () -> Unit,
     onScrollCompactChanged: (Boolean) -> Unit
 ) {
-    val ext = LocalLiteStreamColors.current
     val listState = rememberLazyListState()
     val compacted by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70 }
@@ -129,15 +131,15 @@ fun HomeScreen(
             if (feedLoadState == FeedLoadState.OFFLINE || feedLoadState == FeedLoadState.ERROR) {
                 item(key = "status_banner", contentType = "banner") {
                     Surface(
-                        color = ext.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -177,7 +179,7 @@ fun HomeScreen(
                 }
             }
 
-            // 1. Compact Full-Component Hero Banner (290dp experiment per CR-003)
+            // 1. Featured Hero (290dp full-component experiment per CR-003)
             item(key = "hero", contentType = "hero") {
                 HeroBanner(
                     item = heroItem,
@@ -187,27 +189,35 @@ fun HomeScreen(
                     onSelectHero = onHeroIndexChange,
                     onPlay = { rect -> onPlayItem(heroItem.id, rect) },
                     onToggleWatchlist = { onToggleWatchlist(heroItem.id) },
+                    onOpenOverflow = { rect -> onOpenContextMenu(heroItem.id, rect) },
                     onOpenCast = onOpenCast,
                     onOpenSettings = onOpenSettings
                 )
             }
 
-            // 2. Pure Content-Type Filter Chips (All, Movies, Series)
+            // 2. Native Material 3 Content-Type Segmented Filter (All, Movies, Series)
             item(key = "chips", contentType = "chips") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
-                    items(
-                        items = LiteStreamCatalog.filterChips,
-                        key = { it },
-                        contentType = { "filter_chip" }
-                    ) { chip ->
-                        CompactM3Chip(
-                            label = chip,
+                    LiteStreamCatalog.filterChips.forEachIndexed { index, chip ->
+                        SegmentedButton(
                             selected = chip == selectedFilterChip,
-                            onClick = { onSelectFilterChip(chip) }
-                        )
+                            onClick = { onSelectFilterChip(chip) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = LiteStreamCatalog.filterChips.size
+                            )
+                        ) {
+                            Text(
+                                text = chip,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -234,7 +244,7 @@ fun HomeScreen(
                 }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(cwItems, key = { "cw_${it.id}" }, contentType = { "cw_card" }) { media ->
                         ContinueWatchingCard(
@@ -246,9 +256,9 @@ fun HomeScreen(
                 }
             }
 
-            // 4. All Titles Poster Rail
+            // 4. All Titles Artwork-Led Poster Rail
             item(key = "movies_header", contentType = "header") {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 SectionRowHeader(title = stringResource(R.string.section_all_movies))
             }
             item(key = "movies_rail", contentType = "poster_rail") {
@@ -266,24 +276,23 @@ fun HomeScreen(
                 }
             }
 
-            // 5. Top Picks For You Rail
+            // 5. Top Picks For You — Quieter, Visually Distinct Horizontal Shelf
             item(key = "picks_header", contentType = "header") {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(16.dp))
                 SectionRowHeader(
                     title = stringResource(R.string.section_top_picks),
                     subtitle = stringResource(R.string.section_top_picks_sub)
                 )
             }
-            item(key = "picks_rail", contentType = "poster_rail") {
+            item(key = "picks_rail", contentType = "picks_rail") {
                 val picks = remember(items) { items.reversed() }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(picks, key = { "pick_${it.id}" }, contentType = { "poster_card" }) { media ->
-                        PosterCard(
+                    items(picks, key = { "pick_${it.id}" }, contentType = { "pick_tile" }) { media ->
+                        TopPickTile(
                             item = media,
-                            showStarRating = true,
                             onClick = { onOpenDetail(media.id) },
                             onMoreClick = { rect -> onOpenContextMenu(media.id, rect) }
                         )
@@ -296,17 +305,17 @@ fun HomeScreen(
 
 @Composable
 private fun HomeLoadingSkeleton() {
-    val ext = LocalLiteStreamColors.current
+    val tone = MaterialTheme.colorScheme.surfaceContainerHigh
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp).statusBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(16.dp)).background(ext.surfaceContainerHigh))
+        Box(modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(LiteStreamTokens.HeroCorner)).background(tone))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(3) {
-                Box(modifier = Modifier.size(width = 72.dp, height = 34.dp).clip(CircleShape).background(ext.surfaceContainerHigh))
+                Box(modifier = Modifier.weight(1f).height(40.dp).clip(CircleShape).background(tone))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(2) {
-                Box(modifier = Modifier.size(width = 180.dp, height = 110.dp).clip(RoundedCornerShape(12.dp)).background(ext.surfaceContainerHigh))
+                Box(modifier = Modifier.size(width = 196.dp, height = 114.dp).clip(RoundedCornerShape(LiteStreamTokens.MediaCardCorner)).background(tone))
             }
         }
     }
@@ -320,20 +329,18 @@ private fun HomeEmptyStateCard(
     onCtaClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalLiteStreamColors.current
     Surface(
         modifier = modifier.fillMaxWidth().padding(16.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = ext.surfaceContainer,
-        border = BorderStroke(1.dp, ext.outlineSubtle)
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(text = body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Button(onClick = onCtaClick) {
                 Text(ctaLabel)
@@ -343,7 +350,8 @@ private fun HomeEmptyStateCard(
 }
 
 /**
- * CR-003: Full-component hero height = 290dp (280–300dp experiment) including artwork, metadata, and CTA.
+ * Artwork-led Featured Hero (290dp full-component height per CR-003):
+ * Includes backdrop artwork, expressive title, metadata, dominant Play CTA, Watchlist, and Overflow.
  */
 @Composable
 private fun HeroBanner(
@@ -354,11 +362,13 @@ private fun HeroBanner(
     onSelectHero: (Int) -> Unit,
     onPlay: (Rect?) -> Unit,
     onToggleWatchlist: () -> Unit,
+    onOpenOverflow: (Rect) -> Unit,
     onOpenCast: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val ext = LocalLiteStreamColors.current
     var ctaBounds by remember { mutableStateOf<Rect?>(null) }
+    var overflowRect by remember { mutableStateOf(Rect.Zero) }
 
     Box(
         modifier = Modifier
@@ -372,10 +382,10 @@ private fun HeroBanner(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.42f),
-                        0.36f to Color.Transparent,
-                        0.68f to Color.Black.copy(alpha = 0.56f),
-                        0.93f to ext.heroFadeTarget.copy(alpha = 0.90f),
+                        0.0f to Color.Black.copy(alpha = 0.46f),
+                        0.34f to Color.Transparent,
+                        0.64f to Color.Black.copy(alpha = 0.56f),
+                        0.92f to ext.heroFadeTarget.copy(alpha = 0.90f),
                         1.0f to ext.heroFadeTarget
                     )
                 )
@@ -419,9 +429,9 @@ private fun HeroBanner(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = Color.White.copy(alpha = 0.24f)) {
+                    Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = Color.White.copy(alpha = 0.22f)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("LS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("LS", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -438,48 +448,67 @@ private fun HeroBanner(
             Text(
                 text = item.title,
                 color = Color.White,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("★ ${item.rating}", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                Text("${if (item.isMovie) "Movie" else "Series"} · ${item.category} · ${item.qualityBadge}", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall)
-            }
-            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${if (item.isMovie) "Movie" else "Series"} · ${item.year} · ★ ${item.rating} · ${item.qualityBadge}",
+                color = Color.White.copy(alpha = 0.90f),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
+                    Button(
+                        onClick = { onPlay(ctaBounds) },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF14171F)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                         modifier = Modifier
                             .defaultMinSize(minHeight = LiteStreamTokens.HeroCtaHeight)
-                            .onGloballyPositioned { ctaBounds = it.boundsInRoot() },
-                        shape = CircleShape,
-                        color = Color.White,
-                        onClick = { onPlay(ctaBounds) }
+                            .onGloballyPositioned { ctaBounds = it.boundsInRoot() }
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color(0xFF14171F), modifier = Modifier.size(20.dp))
-                            Text(text = item.resumeLabel, color = Color(0xFF14171F), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                        }
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(text = item.resumeLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
                     Surface(
                         modifier = Modifier.size(LiteStreamTokens.HeroCtaHeight),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (item.inWatchlist) ext.accent else Color.Black.copy(alpha = 0.42f),
+                        shape = CircleShape,
+                        color = if (item.inWatchlist) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.44f),
                         onClick = onToggleWatchlist
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (item.inWatchlist) Icons.Outlined.Check else Icons.Outlined.Add,
                                 contentDescription = stringResource(if (item.inWatchlist) R.string.cd_watchlist_saved else R.string.cd_watchlist_add),
+                                tint = if (item.inWatchlist) MaterialTheme.colorScheme.onPrimary else Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .size(LiteStreamTokens.HeroCtaHeight)
+                            .onGloballyPositioned { overflowRect = it.boundsInRoot() },
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.44f),
+                        onClick = { onOpenOverflow(overflowRect) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(R.string.cd_more_options),
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -518,7 +547,7 @@ private fun SectionRowHeader(
     subtitle: String? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(text = title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         if (subtitle != null) {
             Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -536,14 +565,14 @@ private fun ContinueWatchingCard(
 
     Column(
         modifier = Modifier
-            .width(216.dp)
+            .width(220.dp)
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9.5f)
-                .clip(RoundedCornerShape(12.dp))
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(LiteStreamTokens.MediaCardCorner))
         ) {
             MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
             Box(
@@ -554,7 +583,7 @@ private fun ContinueWatchingCard(
                     .clickable { onMoreClick(moreRect) },
                 contentAlignment = Alignment.Center
             ) {
-                Surface(modifier = Modifier.size(28.dp), shape = CircleShape, color = Color.Black.copy(alpha = 0.48f)) {
+                Surface(modifier = Modifier.size(30.dp), shape = CircleShape, color = Color.Black.copy(alpha = 0.48f)) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_options), tint = Color.White, modifier = Modifier.size(18.dp))
                     }
@@ -564,7 +593,7 @@ private fun ContinueWatchingCard(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
                     .height(3.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.35f))
@@ -578,16 +607,18 @@ private fun ContinueWatchingCard(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(text = item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp))
+        Text(text = item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(text = item.timeLeft, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
+/**
+ * Artwork-led PosterCard: clean 2:3 poster artwork with title and metadata placed cleanly below.
+ */
 @Composable
 private fun PosterCard(
     item: MediaItem,
-    showStarRating: Boolean = false,
     onClick: () -> Unit,
     onMoreClick: (Rect) -> Unit
 ) {
@@ -602,14 +633,9 @@ private fun PosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LiteStreamTokens.PosterCorner))
         ) {
             MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.78f))))
-            )
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -618,26 +644,23 @@ private fun PosterCard(
                     .clickable { onMoreClick(moreRect) },
                 contentAlignment = Alignment.Center
             ) {
-                Surface(modifier = Modifier.size(28.dp), shape = CircleShape, color = Color.Black.copy(alpha = 0.48f)) {
+                Surface(modifier = Modifier.size(28.dp), shape = CircleShape, color = Color.Black.copy(alpha = 0.46f)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_options), tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_options), tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                 }
             }
-            Text(
-                text = item.title,
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(8.dp)
-            )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = if (showStarRating) "★ ${item.rating} · ${item.qualityBadge}" else "🍅 ${item.rottenTomatoes} · ${item.category}",
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "★ ${item.rating} · ${item.category}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -647,9 +670,57 @@ private fun PosterCard(
 }
 
 /**
- * LibraryScreen (updated per CR-004 & CR-007):
- * - 2 v1 segments only (Up Next, Watchlist) — Downloads deferred to P2
- * - Cast button shown only when real Cast integration is active
+ * Quieter, visually distinct tonal tile for Top Picks (differentiated from Continue Watching & All Titles).
+ */
+@Composable
+private fun TopPickTile(
+    item: MediaItem,
+    onClick: () -> Unit,
+    onMoreClick: (Rect) -> Unit
+) {
+    var moreRect by remember { mutableStateOf(Rect.Zero) }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = onClick,
+        modifier = Modifier.width(264.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 64.dp, height = 84.dp)
+                    .clip(RoundedCornerShape(10.dp))
+            ) {
+                MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = "${item.year} · ${item.category}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(text = "★ ${item.rating} · ${item.qualityBadge}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+            }
+            Box(
+                modifier = Modifier
+                    .size(LiteStreamTokens.MinTouchTarget)
+                    .clip(CircleShape)
+                    .onGloballyPositioned { moreRect = it.boundsInRoot() }
+                    .clickable { onMoreClick(moreRect) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_options), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Material 3 Expressive LibraryScreen:
+ * - Strictly Up Next & Watchlist (v1 scope)
+ * - Native M3 SingleChoiceSegmentedButtonRow
+ * - Grouped tonal list rows on surfaceContainerLow (zero outlined white cards)
  */
 @Composable
 fun LibraryScreen(
@@ -666,7 +737,6 @@ fun LibraryScreen(
     onRetryLoad: () -> Unit,
     onScrollCompactChanged: (Boolean) -> Unit
 ) {
-    val ext = LocalLiteStreamColors.current
     val listState = rememberLazyListState()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val columns = when {
@@ -704,7 +774,7 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = if (columns == 1) 16.dp else 24.dp, vertical = 6.dp),
+                        .padding(horizontal = if (columns == 1) 16.dp else 24.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -719,7 +789,7 @@ fun LibraryScreen(
                                 Surface(
                                     modifier = Modifier.size(LiteStreamTokens.MinTouchTarget),
                                     shape = CircleShape,
-                                    color = ext.surfaceContainer,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     onClick = onOpenCast
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -736,7 +806,7 @@ fun LibraryScreen(
                                 onClick = onOpenSettings
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text("LS", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("LS", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -747,14 +817,14 @@ fun LibraryScreen(
             if (feedLoadState == FeedLoadState.OFFLINE || feedLoadState == FeedLoadState.ERROR) {
                 item(key = "lib_status", contentType = "banner") {
                     Surface(
-                        color = ext.surfaceContainerHigh,
-                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = if (columns == 1) 16.dp else 24.dp, vertical = 6.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -786,6 +856,7 @@ fun LibraryScreen(
 
             if (feedLoadState == FeedLoadState.LOADING) {
                 items(5, key = { "lib_skel_$it" }, contentType = { "skeleton" }) {
+                    val tone = MaterialTheme.colorScheme.surfaceContainerHigh
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -793,10 +864,10 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(modifier = Modifier.size(width = 108.dp, height = 64.dp).clip(RoundedCornerShape(10.dp)).background(ext.surfaceContainerHigh))
+                        Box(modifier = Modifier.size(width = 112.dp, height = 64.dp).clip(RoundedCornerShape(12.dp)).background(tone))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(modifier = Modifier.fillMaxWidth(0.6f).height(16.dp).clip(CircleShape).background(ext.surfaceContainerHigh))
-                            Box(modifier = Modifier.fillMaxWidth(0.35f).height(12.dp).clip(CircleShape).background(ext.surfaceContainerHigh))
+                            Box(modifier = Modifier.fillMaxWidth(0.6f).height(16.dp).clip(CircleShape).background(tone))
+                            Box(modifier = Modifier.fillMaxWidth(0.35f).height(12.dp).clip(CircleShape).background(tone))
                         }
                     }
                 }
@@ -817,17 +888,27 @@ fun LibraryScreen(
             }
 
             val rows = visibleItems.chunked(columns)
-            items(rows, key = { chunk -> "lib_row_${chunk.joinToString("_") { it.id }}" }, contentType = { "lib_row" }) { chunk ->
+            items(rows.size, key = { idx -> "lib_row_$idx" }, contentType = { "lib_row" }) { rowIdx ->
+                val chunk = rows[rowIdx]
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = if (columns == 1) 16.dp else 24.dp, vertical = 6.dp),
+                        .padding(
+                            horizontal = if (columns == 1) 16.dp else 24.dp,
+                            vertical = if (columns == 1) 1.dp else 6.dp
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     chunk.forEach { media ->
+                        val shape = if (columns == 1) {
+                            LiteStreamTokens.groupedRowShape(rowIdx, rows.size)
+                        } else {
+                            RoundedCornerShape(16.dp)
+                        }
                         LibraryMediaRow(
                             item = media,
                             selectedSegment = selectedSegment,
+                            shape = shape,
                             onClick = { onOpenDetail(media.id) },
                             onMoreClick = { rect -> onOpenContextMenu(media.id, rect) },
                             modifier = Modifier.weight(1f)
@@ -847,6 +928,7 @@ fun LibraryScreen(
 private fun LibraryMediaRow(
     item: MediaItem,
     selectedSegment: LibrarySegment,
+    shape: RoundedCornerShape,
     onClick: () -> Unit,
     onMoreClick: (Rect) -> Unit,
     modifier: Modifier = Modifier
@@ -854,22 +936,21 @@ private fun LibraryMediaRow(
     val ext = LocalLiteStreamColors.current
     var moreRect by remember { mutableStateOf(Rect.Zero) }
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = ext.surfaceContainer,
-        border = BorderStroke(1.dp, ext.outlineSubtle),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         onClick = onClick,
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 108.dp, height = 64.dp)
+                    .size(width = 112.dp, height = 64.dp)
                     .clip(RoundedCornerShape(10.dp))
             ) {
                 MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
@@ -894,7 +975,7 @@ private fun LibraryMediaRow(
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(text = item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = item.timeLeft,
                     style = MaterialTheme.typography.bodySmall,

@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,15 +59,13 @@ import com.litestream.app.model.ContextMenuRequest
 import com.litestream.app.model.LiteStreamCatalog
 import com.litestream.app.model.MediaItem
 import com.litestream.app.ui.theme.LiteStreamTokens
-import com.litestream.app.ui.theme.LocalLiteStreamColors
 import kotlin.math.roundToInt
 
 /**
- * SplitContextMenuOverlay (updated per CR-004 & CR-007):
- * - Zero deferred P2 Download entries/submenus (CR-004)
- * - Cast entry shown ONLY when real Cast integration is active (CR-007 + R17)
+ * Material 3 Expressive SplitContextMenuOverlay:
+ * - Zero artificial 1dp borders; uses surfaceContainerHigh with restrained tonal elevation
+ * - Zero deferred P2 Download entries; Cast gated by isCastAvailable
  * - >=48dp minimum row heights for 200% font scaling
- * - Episode-aware header & Play label, functional Remove with Undo
  */
 @Composable
 fun SplitContextMenuOverlay(
@@ -83,7 +80,6 @@ fun SplitContextMenuOverlay(
 ) {
     if (request == null || item == null) return
 
-    val ext = LocalLiteStreamColors.current
     val density = LocalDensity.current
     var castSubmenuOpen by remember(request) { mutableStateOf(false) }
     var castRowY by remember(request) { mutableIntStateOf(0) }
@@ -102,7 +98,7 @@ fun SplitContextMenuOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.08f))
+                .background(Color.Black.copy(alpha = 0.14f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -126,9 +122,9 @@ fun SplitContextMenuOverlay(
                                     scaleY = parentScale
                                 },
                             shape = RoundedCornerShape(LiteStreamTokens.MenuCorner),
-                            color = ext.menuCardBg,
-                            border = BorderStroke(1.dp, ext.outlineSubtle),
-                            shadowElevation = 12.dp
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            tonalElevation = 6.dp,
+                            shadowElevation = 6.dp
                         ) {
                             Column(modifier = Modifier.padding(8.dp)) {
                                 Text(
@@ -153,6 +149,10 @@ fun SplitContextMenuOverlay(
                                         modifier = Modifier.onGloballyPositioned { castRowY = it.positionInParent().y.roundToInt() }
                                     ) { castSubmenuOpen = true }
                                 }
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                                 MenuActionRow(
                                     icon = Icons.Outlined.DeleteOutline,
                                     label = "Remove",
@@ -173,14 +173,17 @@ fun SplitContextMenuOverlay(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(LiteStreamTokens.MenuCorner),
-                                    color = ext.menuCardBg,
-                                    border = BorderStroke(1.dp, ext.outlineSubtle),
-                                    shadowElevation = 18.dp,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    tonalElevation = 8.dp,
+                                    shadowElevation = 8.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {
                                         MenuActionRow(Icons.Outlined.Cast, "Cast to TV", "⌄") { castSubmenuOpen = false }
-                                        HorizontalDivider(color = ext.outlineSubtle, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
                                         LiteStreamCatalog.castDevices.forEach { dev ->
                                             SubmenuActionRow(dev.name, "›") { onCastDevice(dev.id); onDismiss() }
                                         }
@@ -241,7 +244,7 @@ private fun MenuActionRow(
             Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) {
-            Text(text = trailing, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = trailing, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

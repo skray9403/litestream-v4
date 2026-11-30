@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -64,7 +62,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -76,26 +73,26 @@ import com.litestream.app.model.ThemeMode
 import com.litestream.app.ui.components.PixelChipGroupRow
 import com.litestream.app.ui.components.PixelGroupedColumn
 import com.litestream.app.ui.components.PixelSectionLabel
+import com.litestream.app.ui.components.PixelSegmentedRow
 import com.litestream.app.ui.components.PixelSettingNavRow
 import com.litestream.app.ui.components.PixelSwitchRow
 import com.litestream.app.ui.components.TopFeatherScrim
 import com.litestream.app.ui.theme.LiteStreamTokens
-import com.litestream.app.ui.theme.LocalLiteStreamColors
 
 private data class HubRowSpec(
     val page: SettingsSubpage,
     val icon: ImageVector,
-    val tint: Color,
-    val bg: Color,
     val badge: String? = null,
     val searchKeywords: String = ""
 )
 
 /**
- * SettingsHubScreen (updated per CR-004):
- * - Explicit 8-route v1 Settings graph (Sources, Video player, Video quality, Subtitles, Tracking, Network, Notifications, Privacy)
- * - Zero deferred P2 routes (Downloads, Telegram, Websites, YouTube, standalone Battery removed completely)
- * - Editable local profile header, deep search with Clear, ThemeMode + Android 12+ Dynamic Color, adaptive 2-pane
+ * First-party Android Settings Hub (Material 3 Expressive):
+ * - Exact 8-route v1 Settings graph (CR-004)
+ * - Zero rainbow pastel icon circles; restrained Material onSurfaceVariant icons
+ * - Native M3 SegmentedButton for Theme (System / Light / Dark)
+ * - Integrated borderless surfaceContainerHighest search field
+ * - Sentence-case section headings (no uppercase-as-hierarchy)
  */
 @Composable
 fun SettingsHubScreen(
@@ -106,7 +103,6 @@ fun SettingsHubScreen(
     onOpenSubpage: (SettingsSubpage) -> Unit,
     onActionToast: (String) -> Unit
 ) {
-    val ext = LocalLiteStreamColors.current
     val isTwoPane = LocalConfiguration.current.screenWidthDp >= 600
     var selectedPanePage by remember { mutableStateOf(SettingsSubpage.SOURCES) }
     var searchQuery by remember { mutableStateOf("") }
@@ -116,19 +112,19 @@ fun SettingsHubScreen(
 
     val coreGroup = remember(settings) {
         listOf(
-            HubRowSpec(SettingsSubpage.SOURCES, Icons.Outlined.Bolt, Color(0xFFB45309), Color(0xFFFEF3C7), "2 repos", "stremio jellyfin lan addons extensions preferred provider"),
-            HubRowSpec(SettingsSubpage.VIDEO_PLAYER, Icons.Outlined.PlayCircle, Color(0xFF1D4ED8), Color(0xFFDBEAFE), null, "gestures seek hardware hw pip speed"),
-            HubRowSpec(SettingsSubpage.VIDEO_QUALITY, Icons.Outlined.HighQuality, Color(0xFF7E22CE), Color(0xFFF3E8FF), settings.preferredWifiQuality, "4k 1080p hevc av1 torrserver wifi mobile"),
-            HubRowSpec(SettingsSubpage.SUBTITLES, Icons.Outlined.ClosedCaption, Color(0xFF047857), Color(0xFFD1FAE5), null, "cc captions language font skip intro outro")
+            HubRowSpec(SettingsSubpage.SOURCES, Icons.Outlined.Bolt, "2 repos", "stremio jellyfin lan addons extensions preferred provider"),
+            HubRowSpec(SettingsSubpage.VIDEO_PLAYER, Icons.Outlined.PlayCircle, null, "gestures seek hardware hw pip speed"),
+            HubRowSpec(SettingsSubpage.VIDEO_QUALITY, Icons.Outlined.HighQuality, settings.preferredWifiQuality, "4k 1080p hevc av1 torrserver wifi mobile"),
+            HubRowSpec(SettingsSubpage.SUBTITLES, Icons.Outlined.ClosedCaption, null, "cc captions language font skip intro outro")
         )
     }
 
     val systemGroup = remember(settings) {
         listOf(
-            HubRowSpec(SettingsSubpage.TRACKING, Icons.Outlined.Sync, Color(0xFF4338CA), Color(0xFFE0E7FF), settings.trackingStyle, "trakt anilist mal scrobble history"),
-            HubRowSpec(SettingsSubpage.NETWORK, Icons.Outlined.Wifi, Color(0xFF0F766E), Color(0xFFCCFBF1), settings.dohProvider, "doh dns cloudflare quad9 proxy ipv4"),
-            HubRowSpec(SettingsSubpage.NOTIFICATIONS, Icons.Outlined.Notifications, Color(0xFFBE185D), Color(0xFFFCE7F3), null, "alerts episodes updates"),
-            HubRowSpec(SettingsSubpage.PRIVACY, Icons.Outlined.Security, Color(0xFF475569), Color(0xFFE2E8F0), null, "incognito biometric lock recents permissions")
+            HubRowSpec(SettingsSubpage.TRACKING, Icons.Outlined.Sync, settings.trackingStyle, "trakt anilist mal scrobble history"),
+            HubRowSpec(SettingsSubpage.NETWORK, Icons.Outlined.Wifi, settings.dohProvider, "doh dns cloudflare quad9 proxy ipv4"),
+            HubRowSpec(SettingsSubpage.NOTIFICATIONS, Icons.Outlined.Notifications, null, "alerts episodes updates"),
+            HubRowSpec(SettingsSubpage.PRIVACY, Icons.Outlined.Security, null, "incognito biometric lock recents permissions")
         )
     }
 
@@ -149,13 +145,14 @@ fun SettingsHubScreen(
     }
 
     val hubList: @Composable (Modifier) -> Unit = { mod ->
-        Box(modifier = mod.background(ext.settingsCanvas)) {
+        Box(modifier = mod.background(MaterialTheme.colorScheme.surface)) {
             LazyColumn(
                 contentPadding = PaddingValues(top = 10.dp, bottom = if (isTwoPane) 24.dp else 104.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
             ) {
+                // Restrained first-party profile header (not a promotional card)
                 item(key = "profile", contentType = "profile") {
                     Row(
                         modifier = Modifier
@@ -164,9 +161,9 @@ fun SettingsHubScreen(
                                 draftProfileName = settings.profileName
                                 showProfileDialog = true
                             }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         val initials = remember(settings.profileName) {
                             settings.profileName.split(" ").filter { it.isNotBlank() }.take(2)
@@ -178,40 +175,40 @@ fun SettingsHubScreen(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(settings.profileName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                            Text("LiteStream · Local-first (tap to edit)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(settings.profileName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Local-first profile · Tap to rename", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
 
+                // Integrated borderless M3 search field
                 item(key = "settings_search", contentType = "search") {
                     Surface(
                         shape = CircleShape,
-                        color = ext.settingsRowSurface,
-                        shadowElevation = 1.dp,
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
                             .defaultMinSize(minHeight = 48.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                                cursorBrush = SolidColor(ext.accent),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 decorationBox = { inner ->
                                     if (searchQuery.isEmpty()) {
                                         Text(stringResource(R.string.settings_search_placeholder), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -232,12 +229,14 @@ fun SettingsHubScreen(
                     }
                 }
 
-                if (q.isEmpty() || "theme dark light system dynamic color".contains(q, true)) {
+                // Appearance (Native M3 SegmentedButton for Theme + M3 Switch for Dynamic Color)
+                if (q.isEmpty() || "theme dark light system dynamic color appearance".contains(q, true)) {
                     item(key = "appearance", contentType = "appearance") {
+                        PixelSectionLabel("Appearance")
                         val count = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 2 else 1
                         PixelGroupedColumn(itemCount = count) { i, shape ->
                             if (i == 0) {
-                                PixelChipGroupRow(
+                                PixelSegmentedRow(
                                     title = "Theme",
                                     subtitle = "Persisted appearance mode",
                                     options = ThemeMode.entries.map { it.label },
@@ -261,17 +260,16 @@ fun SettingsHubScreen(
                 if (!hasAnyMatch) {
                     item(key = "settings_empty", contentType = "empty") {
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = ext.settingsRowSurface,
-                            border = BorderStroke(1.dp, ext.outlineSubtle),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth().padding(16.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(20.dp),
+                                modifier = Modifier.padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("No matching settings", style = MaterialTheme.typography.titleSmall)
+                                Text("No matching settings", style = MaterialTheme.typography.titleMedium)
                                 Button(onClick = { searchQuery = "" }) {
                                     Text(stringResource(R.string.cd_clear_search))
                                 }
@@ -281,15 +279,13 @@ fun SettingsHubScreen(
                 } else {
                     if (filteredCore.isNotEmpty()) {
                         item(key = "grp_core", contentType = "group") {
-                            PixelSectionLabel("SOURCES & PLAYBACK")
+                            PixelSectionLabel("Sources & playback")
                             PixelGroupedColumn(itemCount = filteredCore.size) { idx, shape ->
                                 val row = filteredCore[idx]
                                 PixelSettingNavRow(
                                     title = row.page.title,
                                     subtitle = row.page.subtitle,
                                     icon = row.icon,
-                                    iconTint = row.tint,
-                                    iconBg = row.bg,
                                     badgeText = row.badge,
                                     shape = shape,
                                     onClick = { openTarget(row.page) }
@@ -300,15 +296,13 @@ fun SettingsHubScreen(
 
                     if (filteredSystem.isNotEmpty()) {
                         item(key = "grp_system", contentType = "group") {
-                            PixelSectionLabel("SYNC & SYSTEM")
+                            PixelSectionLabel("Sync & system")
                             PixelGroupedColumn(itemCount = filteredSystem.size) { idx, shape ->
                                 val row = filteredSystem[idx]
                                 PixelSettingNavRow(
                                     title = row.page.title,
                                     subtitle = row.page.subtitle,
                                     icon = row.icon,
-                                    iconTint = row.tint,
-                                    iconBg = row.bg,
                                     badgeText = row.badge,
                                     shape = shape,
                                     onClick = { openTarget(row.page) }
@@ -318,12 +312,12 @@ fun SettingsHubScreen(
                     }
                 }
             }
-            TopFeatherScrim(color = ext.settingsCanvas, modifier = Modifier.align(Alignment.TopCenter))
+            TopFeatherScrim(modifier = Modifier.align(Alignment.TopCenter))
         }
     }
 
     if (isTwoPane) {
-        Row(modifier = Modifier.fillMaxSize().background(ext.settingsCanvas)) {
+        Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             hubList(Modifier.weight(0.42f).fillMaxHeight())
             SettingsSubpageScreen(
                 page = selectedPanePage,
@@ -371,7 +365,6 @@ fun SettingsSubpageScreen(
     onActionToast: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalLiteStreamColors.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -399,7 +392,7 @@ fun SettingsSubpageScreen(
         onActionToast(if (granted) "Notifications enabled" else "Notifications denied")
     }
 
-    Box(modifier = modifier.fillMaxSize().background(ext.settingsCanvas)) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyColumn(
             contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
             modifier = Modifier
@@ -407,17 +400,17 @@ fun SettingsSubpageScreen(
                 .statusBarsPadding()
         ) {
             item(key = "sub_header") {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Text(page.title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(page.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
             }
 
             item(key = "sub_body") {
                 when (page) {
                     SettingsSubpage.SOURCES -> {
-                        PixelSectionLabel("EXTENSIONS & PREFERRED PROVIDER")
+                        PixelSectionLabel("Extensions & preferred provider")
                         PixelGroupedColumn(itemCount = 4) { i, shape ->
                             when (i) {
                                 0 -> PixelChipGroupRow(
@@ -435,7 +428,7 @@ fun SettingsSubpageScreen(
                     }
 
                     SettingsSubpage.VIDEO_PLAYER -> {
-                        PixelSectionLabel("PLAYBACK & GESTURES")
+                        PixelSectionLabel("Playback & gestures")
                         PixelGroupedColumn(itemCount = 5) { i, shape ->
                             when (i) {
                                 0 -> PixelChipGroupRow("Double-tap seek", "Jump backward or forward", listOf("5s", "10s", "15s", "30s"), settings.doubleTapSeekSec, shape) { v -> onUpdateSettings { it.copy(doubleTapSeekSec = v) } }
@@ -448,7 +441,7 @@ fun SettingsSubpageScreen(
                     }
 
                     SettingsSubpage.VIDEO_QUALITY -> {
-                        PixelSectionLabel("STREAM QUALITY & TORRSERVER")
+                        PixelSectionLabel("Stream quality & TorrServer")
                         PixelGroupedColumn(itemCount = 5) { i, shape ->
                             when (i) {
                                 0 -> PixelChipGroupRow("Preferred quality on Wi-Fi", "Automatically pick highest matching stream", listOf("Best", "2160p", "1080p", "720p"), settings.preferredWifiQuality, shape) { v -> onUpdateSettings { it.copy(preferredWifiQuality = v) } }
@@ -464,11 +457,11 @@ fun SettingsSubpageScreen(
                     }
 
                     SettingsSubpage.SUBTITLES -> {
-                        PixelSectionLabel("SUBTITLES & SKIP INTROS")
+                        PixelSectionLabel("Subtitles & skip intros")
                         PixelGroupedColumn(itemCount = 4) { i, shape ->
                             when (i) {
                                 0 -> PixelChipGroupRow("Preferred subtitle language", "Auto-load matching track when available", listOf("English", "Hindi", "Japanese", "Off"), settings.defaultSubtitleLang, shape) { v -> onUpdateSettings { it.copy(defaultSubtitleLang = v) } }
-                                1 -> PixelChipGroupRow("Subtitle text scale", "Applied in Portrait and 20:9 Landscape", listOf("Small", "Medium", "Large"), settings.subtitleFontSize, shape) { v -> onUpdateSettings { it.copy(subtitleFontSize = v) } }
+                                1 -> PixelSegmentedRow("Subtitle text scale", "Applied in Portrait and 20:9 Landscape", listOf("Small", "Medium", "Large"), settings.subtitleFontSize, shape) { v -> onUpdateSettings { it.copy(subtitleFontSize = v) } }
                                 2 -> PixelSwitchRow("Auto-skip intros", "Skip opening credits via IntroDB / AniSkip", settings.autoSkipIntro, shape) { v -> onUpdateSettings { it.copy(autoSkipIntro = v) } }
                                 else -> PixelSwitchRow("Auto-skip outros", "Jump straight to next episode countdown", settings.autoSkipOutro, shape) { v -> onUpdateSettings { it.copy(autoSkipOutro = v) } }
                             }
@@ -476,10 +469,10 @@ fun SettingsSubpageScreen(
                     }
 
                     SettingsSubpage.TRACKING -> {
-                        PixelSectionLabel("WATCH HISTORY SYNC")
+                        PixelSectionLabel("Watch history sync")
                         PixelGroupedColumn(itemCount = 5) { i, shape ->
                             when (i) {
-                                0 -> PixelChipGroupRow("Tracker layout style", "Classic list or compact grid sync badges", listOf("Classic", "Compact"), settings.trackingStyle, shape) { v -> onUpdateSettings { it.copy(trackingStyle = v) } }
+                                0 -> PixelSegmentedRow("Tracker layout style", "Classic list or compact grid sync badges", listOf("Classic", "Compact"), settings.trackingStyle, shape) { v -> onUpdateSettings { it.copy(trackingStyle = v) } }
                                 1 -> PixelSwitchRow("Trakt.tv", "Sync movies & TV progress automatically", settings.traktConnected, shape) { v -> onUpdateSettings { it.copy(traktConnected = v) } }
                                 2 -> PixelSwitchRow("AniList", "Sync anime episodes & scores", settings.aniListConnected, shape) { v -> onUpdateSettings { it.copy(aniListConnected = v) } }
                                 3 -> PixelSwitchRow("MyAnimeList", "Connect MAL account", settings.malConnected, shape) { v -> onUpdateSettings { it.copy(malConnected = v) } }
@@ -489,7 +482,7 @@ fun SettingsSubpageScreen(
                     }
 
                     SettingsSubpage.NOTIFICATIONS -> {
-                        PixelSectionLabel("ALERT CHANNELS")
+                        PixelSectionLabel("Alert channels")
                         PixelGroupedColumn(itemCount = 2) { i, shape ->
                             when (i) {
                                 0 -> PixelSwitchRow("New episodes", "Notify when tracked shows air new episodes", settings.notifyNewEpisodes, shape) { v -> onUpdateSettings { it.copy(notifyNewEpisodes = v) } }
@@ -499,7 +492,7 @@ fun SettingsSubpageScreen(
                     }
 
                     SettingsSubpage.NETWORK -> {
-                        PixelSectionLabel("DNS & PROXY")
+                        PixelSectionLabel("DNS & proxy")
                         PixelGroupedColumn(itemCount = 3) { i, shape ->
                             when (i) {
                                 0 -> PixelChipGroupRow("DNS over HTTPS (DoH)", "Bypass ISP blocks on extension domains", listOf("Off", "Cloudflare", "Quad9", "AdGuard"), settings.dohProvider, shape) { v -> onUpdateSettings { it.copy(dohProvider = v) } }
@@ -510,7 +503,7 @@ fun SettingsSubpageScreen(
                     }
 
                     SettingsSubpage.PRIVACY -> {
-                        PixelSectionLabel("INCOGNITO & APP LOCK")
+                        PixelSectionLabel("Incognito & app lock")
                         PixelGroupedColumn(itemCount = 3) { i, shape ->
                             when (i) {
                                 0 -> PixelSwitchRow("Incognito mode", "Pause watch history, Continue Watching & tracker updates", settings.incognitoMode, shape) { v -> onUpdateSettings { it.copy(incognitoMode = v) } }
@@ -518,7 +511,7 @@ fun SettingsSubpageScreen(
                                 else -> PixelSwitchRow("Hide in Recents", "Blur app preview in Android multitasking switcher", settings.hideInRecents, shape) { v -> onUpdateSettings { it.copy(hideInRecents = v) } }
                             }
                         }
-                        PixelSectionLabel("ANDROID PERMISSIONS")
+                        PixelSectionLabel("Android permissions")
                         PixelGroupedColumn(itemCount = 1) { _, shape ->
                             PixelSettingNavRow(
                                 title = "Notifications",
@@ -542,7 +535,7 @@ fun SettingsSubpageScreen(
                 }
             }
         }
-        TopFeatherScrim(color = ext.settingsCanvas, modifier = Modifier.align(Alignment.TopCenter))
+        TopFeatherScrim(modifier = Modifier.align(Alignment.TopCenter))
     }
 
     if (showTorrUrlDialog) {

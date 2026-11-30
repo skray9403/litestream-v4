@@ -1,6 +1,5 @@
 package com.litestream.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,11 +65,11 @@ import com.litestream.app.ui.theme.LocalLiteStreamColors
 import kotlin.math.roundToInt
 
 /**
- * ShowDetailScreen (updated per CR-004 & CR-005):
- * - Single dominant primary Play/Resume CTA using deterministic auto-source selection (CR-005)
- * - Explicitly labeled secondary "Sources" tonal button (CR-005)
- * - Zero deferred P2 Download buttons or menu entries (CR-004)
- * - Adaptive 1-pane Compact (<600dp) and 2-pane Medium/Expanded (>=600dp, 42%/58%)
+ * Material 3 Expressive ShowDetailScreen:
+ * - Strong artwork-led backdrop with clean tonal scrim (no opaque overlay panels)
+ * - Clear Movie vs. Series distinction (Movies show feature metadata without a fake 1-item episode list)
+ * - Dominant Play/Resume FilledButton + explicit "Sources" FilledTonalButton + Watchlist (CR-005)
+ * - Grouped tonal episode list (zero decorative 1dp borders, active episode highlight, cinemaAccent progress)
  */
 @Composable
 fun ShowDetailScreen(
@@ -81,6 +80,11 @@ fun ShowDetailScreen(
     onOpenEpisodeContextMenu: (Int, Rect) -> Unit
 ) {
     val isTwoPane = LocalConfiguration.current.screenWidthDp >= 600
+    val activeEpIndex = remember(item.episodes) {
+        item.episodes.indexOfFirst { it.progress in 0.01f..0.98f }.takeIf { it >= 0 }
+            ?: item.episodes.indexOfFirst { it.progress < 0.99f }.takeIf { it >= 0 }
+            ?: 0
+    }
 
     if (isTwoPane) {
         Row(
@@ -88,53 +92,61 @@ fun ShowDetailScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .weight(0.42f)
+                    .weight(0.44f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 DetailBackdropHeader(item = item, rounded = true)
                 DetailActionRow(
                     item = item,
-                    onPlayPrimary = { origin -> onPlayEpisode(0, origin) },
+                    onPlayPrimary = { origin -> onPlayEpisode(activeEpIndex, origin) },
                     onChooseSources = onChooseSources,
                     onToggleWatchlist = onToggleWatchlist
                 )
                 Text(
                     text = item.synopsis,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(LiteStreamTokens.GroupRowGap),
                 modifier = Modifier
-                    .weight(0.58f)
+                    .weight(0.56f)
                     .fillMaxHeight()
             ) {
-                item(key = "ep_hdr", contentType = "header") {
-                    Text(
-                        text = if (item.isMovie) "Feature Presentation" else "Episodes (${item.episodes.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
-                }
-                if (item.episodes.isEmpty()) {
-                    item(key = "ep_empty", contentType = "empty") { DetailEmptyEpisodesCard() }
+                if (item.isMovie) {
+                    item(key = "movie_info", contentType = "movie_info") {
+                        MovieDetailsCard(item = item)
+                    }
                 } else {
-                    itemsIndexed(item.episodes, key = { _, ep -> ep.number }, contentType = { _, _ -> "episode" }) { index, ep ->
-                        DetailEpisodeRow(
-                            episode = ep,
-                            onPlay = { rect -> onPlayEpisode(index, rect) },
-                            onMoreClick = { rect -> onOpenEpisodeContextMenu(index, rect) }
+                    item(key = "ep_hdr", contentType = "header") {
+                        Text(
+                            text = "Episodes (${item.episodes.size})",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(bottom = 10.dp)
                         )
+                    }
+                    if (item.episodes.isEmpty()) {
+                        item(key = "ep_empty", contentType = "empty") { DetailEmptyEpisodesCard() }
+                    } else {
+                        itemsIndexed(item.episodes, key = { _, ep -> ep.number }, contentType = { _, _ -> "episode" }) { index, ep ->
+                            DetailEpisodeRow(
+                                episode = ep,
+                                isRelevant = index == activeEpIndex,
+                                shape = LiteStreamTokens.groupedRowShape(index, item.episodes.size),
+                                onPlay = { rect -> onPlayEpisode(index, rect) },
+                                onMoreClick = { rect -> onOpenEpisodeContextMenu(index, rect) }
+                            )
+                        }
                     }
                 }
             }
@@ -152,38 +164,50 @@ fun ShowDetailScreen(
             item(key = "detail_actions", contentType = "actions") {
                 DetailActionRow(
                     item = item,
-                    onPlayPrimary = { origin -> onPlayEpisode(0, origin) },
+                    onPlayPrimary = { origin -> onPlayEpisode(activeEpIndex, origin) },
                     onChooseSources = onChooseSources,
                     onToggleWatchlist = onToggleWatchlist,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
             }
             item(key = "detail_synopsis", contentType = "synopsis") {
                 Text(
                     text = item.synopsis,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
-                Text(
-                    text = if (item.isMovie) "Feature Presentation" else "Episodes (${item.episodes.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
             }
-            if (item.episodes.isEmpty()) {
-                item(key = "ep_empty", contentType = "empty") {
-                    Box(modifier = Modifier.padding(horizontal = 16.dp)) { DetailEmptyEpisodesCard() }
+            if (item.isMovie) {
+                item(key = "movie_info", contentType = "movie_info") {
+                    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        MovieDetailsCard(item = item)
+                    }
                 }
             } else {
-                itemsIndexed(item.episodes, key = { _, ep -> ep.number }, contentType = { _, _ -> "episode" }) { index, ep ->
-                    DetailEpisodeRow(
-                        episode = ep,
-                        onPlay = { rect -> onPlayEpisode(index, rect) },
-                        onMoreClick = { rect -> onOpenEpisodeContextMenu(index, rect) },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                item(key = "ep_hdr", contentType = "header") {
+                    Text(
+                        text = "Episodes (${item.episodes.size})",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
+                }
+                if (item.episodes.isEmpty()) {
+                    item(key = "ep_empty", contentType = "empty") {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) { DetailEmptyEpisodesCard() }
+                    }
+                } else {
+                    itemsIndexed(item.episodes, key = { _, ep -> ep.number }, contentType = { _, _ -> "episode" }) { index, ep ->
+                        DetailEpisodeRow(
+                            episode = ep,
+                            isRelevant = index == activeEpIndex,
+                            shape = LiteStreamTokens.groupedRowShape(index, item.episodes.size),
+                            onPlay = { rect -> onPlayEpisode(index, rect) },
+                            onMoreClick = { rect -> onOpenEpisodeContextMenu(index, rect) },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 1.dp)
+                        )
+                    }
                 }
             }
         }
@@ -191,13 +215,39 @@ fun ShowDetailScreen(
 }
 
 @Composable
+private fun MovieDetailsCard(item: MediaItem) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(text = "Feature details", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = "Runtime: ${item.timeLeft} · Format: ${item.qualityBadge} · Rated ${item.maturity}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "${item.sources.size} available streaming sources ready for automatic or manual selection.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun DetailBackdropHeader(item: MediaItem, rounded: Boolean) {
     val ext = LocalLiteStreamColors.current
-    val shape = if (rounded) RoundedCornerShape(18.dp) else RoundedCornerShape(0.dp)
+    val shape = if (rounded) RoundedCornerShape(LiteStreamTokens.HeroCorner) else RoundedCornerShape(0.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (rounded) 220.dp else 244.dp)
+            .height(if (rounded) 232.dp else 260.dp)
             .clip(shape)
     ) {
         MediaArtwork(item = item, modifier = Modifier.fillMaxSize())
@@ -206,9 +256,9 @@ private fun DetailBackdropHeader(item: MediaItem, rounded: Boolean) {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.35f),
-                        0.55f to Color.Transparent,
-                        0.88f to ext.heroFadeTarget.copy(alpha = 0.92f),
+                        0.0f to Color.Black.copy(alpha = 0.36f),
+                        0.50f to Color.Transparent,
+                        0.86f to ext.heroFadeTarget.copy(alpha = 0.92f),
                         1.0f to ext.heroFadeTarget
                     )
                 )
@@ -221,12 +271,12 @@ private fun DetailBackdropHeader(item: MediaItem, rounded: Boolean) {
         ) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            val typeLabel = if (item.isMovie) "Movie" else "Series"
+            val typeLabel = if (item.isMovie) "Movie · ${item.timeLeft}" else "Series · ${item.episodes.size} episodes"
             Text(
-                text = "$typeLabel · ${item.year} · ${item.category} · ${item.maturity} · ${item.qualityBadge} · ★ ${item.rating}",
+                text = "$typeLabel · ${item.year} · ${item.category} · ${item.maturity} · ★ ${item.rating}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -234,10 +284,6 @@ private fun DetailBackdropHeader(item: MediaItem, rounded: Boolean) {
     }
 }
 
-/**
- * CR-005 & CR-004: Dominant primary Play/Resume CTA (auto-source) + explicit "Sources" secondary CTA + Watchlist.
- * Zero Download button (deferred P2).
- */
 @Composable
 private fun DetailActionRow(
     item: MediaItem,
@@ -246,7 +292,6 @@ private fun DetailActionRow(
     onToggleWatchlist: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalLiteStreamColors.current
     var playOrigin by remember { mutableStateOf<Rect?>(null) }
 
     Row(
@@ -257,17 +302,17 @@ private fun DetailActionRow(
         Button(
             onClick = { onPlayPrimary(playOrigin) },
             shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
             modifier = Modifier
                 .weight(1f)
                 .defaultMinSize(minHeight = LiteStreamTokens.DetailButtonHeight)
                 .onGloballyPositioned { playOrigin = it.boundsInRoot() }
         ) {
-            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.size(6.dp))
             Text(
                 text = item.resumeLabel,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -276,14 +321,14 @@ private fun DetailActionRow(
         FilledTonalButton(
             onClick = { onChooseSources(playOrigin) },
             shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             modifier = Modifier.defaultMinSize(minHeight = LiteStreamTokens.DetailButtonHeight)
         ) {
             Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(6.dp))
             Text(
                 text = stringResource(R.string.action_choose_sources),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1
             )
         }
@@ -291,7 +336,7 @@ private fun DetailActionRow(
         Surface(
             modifier = Modifier.size(LiteStreamTokens.DetailButtonHeight),
             shape = CircleShape,
-            color = if (item.inWatchlist) MaterialTheme.colorScheme.primaryContainer else ext.surfaceContainerHigh,
+            color = if (item.inWatchlist) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             onClick = onToggleWatchlist
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -309,6 +354,8 @@ private fun DetailActionRow(
 @Composable
 private fun DetailEpisodeRow(
     episode: Episode,
+    isRelevant: Boolean,
+    shape: RoundedCornerShape,
     onPlay: (Rect?) -> Unit,
     onMoreClick: (Rect) -> Unit,
     modifier: Modifier = Modifier
@@ -317,15 +364,14 @@ private fun DetailEpisodeRow(
     var rowRect by remember { mutableStateOf<Rect?>(null) }
     var moreRect by remember { mutableStateOf(Rect.Zero) }
     val statusSuffix = when {
-        episode.progress >= 0.99f -> " · Watched ✓"
-        episode.progress > 0f -> " · ${(episode.progress * 100).roundToInt()}% watched"
+        episode.progress >= 0.99f -> " · Watched"
+        episode.progress > 0f -> " · ${(episode.progress * 100).roundToInt()}%"
         else -> ""
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = ext.surfaceContainer,
-        border = BorderStroke(1.dp, ext.outlineSubtle),
+        shape = shape,
+        color = if (isRelevant) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
             .onGloballyPositioned { rowRect = it.boundsInRoot() },
@@ -334,21 +380,21 @@ private fun DetailEpisodeRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(34.dp),
                 shape = CircleShape,
-                color = ext.surfaceContainerHigh
+                color = if (isRelevant) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = episode.number.toString(),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = if (isRelevant) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -356,6 +402,7 @@ private fun DetailEpisodeRow(
                 Text(
                     text = "${episode.code} · ${episode.title}",
                     style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -370,10 +417,10 @@ private fun DetailEpisodeRow(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 2.dp)
+                            .padding(top = 3.dp)
                             .height(3.dp)
                             .clip(CircleShape)
-                            .background(ext.surfaceContainerHigh)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     ) {
                         Box(
                             modifier = Modifier
@@ -401,11 +448,9 @@ private fun DetailEpisodeRow(
 
 @Composable
 private fun DetailEmptyEpisodesCard() {
-    val ext = LocalLiteStreamColors.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = ext.surfaceContainer,
-        border = BorderStroke(1.dp, ext.outlineSubtle),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
@@ -417,6 +462,11 @@ private fun DetailEmptyEpisodesCard() {
     }
 }
 
+/**
+ * Material 3 Expressive SearchScreen:
+ * - Quiet borderless tonal chips for Recent & Trending
+ * - Grouped artwork-led tonal result rows (zero thick borders or floating card stacks)
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
@@ -429,7 +479,6 @@ fun SearchScreen(
     onOpenDetail: (String) -> Unit,
     onOpenContextMenu: (String, Rect) -> Unit
 ) {
-    val ext = LocalLiteStreamColors.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val columns = when {
         screenWidthDp >= 840 -> 3
@@ -456,8 +505,8 @@ fun SearchScreen(
             if (feedLoadState == FeedLoadState.OFFLINE) {
                 item(key = "search_offline", contentType = "banner") {
                     Surface(
-                        color = ext.surfaceContainerHigh,
-                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -473,9 +522,9 @@ fun SearchScreen(
             item(key = "search_header", contentType = "header") {
                 Text(
                     text = if (query.isBlank()) "Recent & Trending" else "Results for \"$query\"",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
 
@@ -490,25 +539,25 @@ fun SearchScreen(
                             CompactM3Chip(label = term, selected = false, onClick = { onSelectRecent(term) })
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
             }
 
             if (results.isEmpty()) {
                 item(key = "search_empty", contentType = "empty") {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = ext.surfaceContainer,
-                        border = BorderStroke(1.dp, ext.outlineSubtle),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth().padding(16.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
+                            modifier = Modifier.padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("No results for \"$query\"", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Try another title, genre, or clear your search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("No results for \"$query\"", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Try another title, genre, or clear your search.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(4.dp))
                             Button(onClick = onClearQuery) {
                                 Text(stringResource(R.string.cd_clear_search))
                             }
@@ -519,40 +568,47 @@ fun SearchScreen(
             }
 
             val rows = results.chunked(columns)
-            itemsIndexed(rows, key = { idx, _ -> "sr_row_$idx" }, contentType = { _, _ -> "result_row" }) { _, chunk ->
+            itemsIndexed(rows, key = { idx, _ -> "sr_row_$idx" }, contentType = { _, _ -> "result_row" }) { rowIdx, chunk ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 5.dp),
+                        .padding(
+                            horizontal = 16.dp,
+                            vertical = if (columns == 1) 1.dp else 5.dp
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     chunk.forEach { media ->
                         var moreRect by remember { mutableStateOf(Rect.Zero) }
+                        val shape = if (columns == 1) {
+                            LiteStreamTokens.groupedRowShape(rowIdx, rows.size)
+                        } else {
+                            RoundedCornerShape(16.dp)
+                        }
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ext.surfaceContainer,
-                            border = BorderStroke(1.dp, ext.outlineSubtle),
+                            shape = shape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             onClick = { onOpenDetail(media.id) },
                             modifier = Modifier.weight(1f)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(width = 78.dp, height = 46.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .size(width = 84.dp, height = 50.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                 ) {
                                     MediaArtwork(item = media, modifier = Modifier.fillMaxSize())
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = media.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(text = media.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        text = "${media.year} · ${media.category} · ${media.qualityBadge}",
+                                        text = "${if (media.isMovie) "Movie" else "Series"} · ${media.year} · ${media.category} · ${media.qualityBadge}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
